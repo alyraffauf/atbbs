@@ -1,6 +1,5 @@
 import type { AttachmentView } from "@atbbs/core/discussion";
-import AttachmentLink from "./AttachmentLink";
-import PostBody, { unembeddedAttachments } from "./PostBody";
+import PostBody from "./PostBody";
 
 interface PostContentProps {
   body: string;
@@ -13,22 +12,12 @@ export default function PostContent({
   attachments,
   attachmentListClassName,
 }: PostContentProps) {
-  const remaining = unembeddedAttachments(attachments, body);
-
   return (
-    <>
-      <PostBody attachments={attachments}>{body}</PostBody>
-      {remaining.length > 0 && (
-        <div className={attachmentListClassName}>
-          {remaining.map((attachment, index) => (
-            <AttachmentLink
-              key={index}
-              downloadUrl={attachment.downloadUrl}
-              name={attachment.name}
-            />
-          ))}
-        </div>
-      )}
-    </>
+    <PostBody
+      attachments={attachments}
+      attachmentListClassName={attachmentListClassName}
+    >
+      {body}
+    </PostBody>
   );
 }

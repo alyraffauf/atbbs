@@ -1,15 +1,14 @@
 import Markdown, { defaultUrlTransform } from "react-markdown";
 import type { Components } from "react-markdown";
+import { ATTACHMENT_PREFIX } from "./attachmentMarkdown";
 import AttachmentLink from "./AttachmentLink";
 import type { AttachmentView } from "@atbbs/core/discussion";
 
 interface PostBodyProps {
   children: string;
   attachments?: AttachmentView[];
+  attachmentListClassName?: string;
 }
-
-const ATTACHMENT_PREFIX = "attachment:";
-const ATTACHMENT_NAME_RE = /attachment:([^\s)>"']+)/g;
 
 function decodeName(raw: string): string {
   try {
@@ -47,7 +46,7 @@ function ImageEmbed({
 }
 
 function findAttachment(
-  url: string | undefined,
+  url: unknown,
   attachments: AttachmentView[],
 ): { name: string; attachment: AttachmentView | undefined } | null {
   if (typeof url !== "string" || !url.startsWith(ATTACHMENT_PREFIX))
@@ -75,8 +74,12 @@ function attachmentMarkdownComponents(
         />
       );
     },
-    a({ href, children, ...rest }) {
+    a({ href, children, node, ...rest }) {
+      const footerUrl = node?.properties.attachmentDownloadUrl;
       const ref = findAttachment(href, attachments);
+      if (typeof footerUrl === "string" && ref) {
+        return <AttachmentLink downloadUrl={footerUrl} name={ref.name} />;
+      }
       if (!ref) {
         return (
           <a href={href} {...rest}>
@@ -95,11 +98,66 @@ function attachmentMarkdownComponents(
   };
 }
 
-export default function PostBody({ children, attachments }: PostBodyProps) {
+interface HtmlNode {
+  type: string;
+  tagName?: string;
+  properties?: Record<string, unknown>;
+  children?: HtmlNode[];
+}
+
+function attachmentFooter(attachments: AttachmentView[], className?: string) {
+  return () => (tree: { children: HtmlNode[] }) => {
+    const embedded = new Set<AttachmentView>();
+    function visit(node: HtmlNode) {
+      if (node.type === "element") {
+        const url =
+          node.tagName === "a"
+            ? node.properties?.href
+            : node.tagName === "img"
+              ? node.properties?.src
+              : undefined;
+        const ref = findAttachment(url, attachments);
+        if (ref?.attachment) embedded.add(ref.attachment);
+        // The attachment link component replaces its Markdown children.
+        if (ref && node.tagName === "a") return;
+      }
+      node.children?.forEach(visit);
+    }
+    tree.children.forEach(visit);
+
+    const remaining = attachments.filter(
+      (attachment) => !embedded.has(attachment),
+    );
+    if (!remaining.length) return;
+    tree.children.push({
+      type: "element",
+      tagName: "div",
+      properties: {
+        className: ["not-prose", ...(className ? [className] : [])],
+      },
+      children: remaining.map((attachment) => ({
+        type: "element",
+        tagName: "a",
+        properties: {
+          href: ATTACHMENT_PREFIX + encodeURIComponent(attachment.name),
+          attachmentDownloadUrl: attachment.downloadUrl,
+        },
+        children: [],
+      })),
+    });
+  };
+}
+
+export default function PostBody({
+  children,
+  attachments,
+  attachmentListClassName,
+}: PostBodyProps) {
   const resolver = attachments
     ? {
         urlTransform: passAttachmentUrls,
         components: attachmentMarkdownComponents(attachments),
+        rehypePlugins: [attachmentFooter(attachments, attachmentListClassName)],
       }
     : {};
 
@@ -108,21 +166,4 @@ export default function PostBody({ children, attachments }: PostBodyProps) {
       <Markdown {...resolver}>{children}</Markdown>
     </div>
   );
-}
-
-function referencedAttachmentNames(body: string): Set<string> {
-  return new Set(
-    Array.from(body.matchAll(ATTACHMENT_NAME_RE), (match) =>
-      decodeName(match[1]),
-    ),
-  );
-}
-
-export function unembeddedAttachments<T extends { name: string }>(
-  attachments: T[] | undefined,
-  body: string,
-): T[] {
-  if (!attachments?.length) return [];
-  const embedded = referencedAttachmentNames(body);
-  return attachments.filter((a) => !embedded.has(a.name));
 }

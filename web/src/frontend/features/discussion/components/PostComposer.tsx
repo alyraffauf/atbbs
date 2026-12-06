@@ -1,6 +1,7 @@
 import { useRef, useState, type SyntheticEvent } from "react";
 import { Send, Paperclip } from "lucide-react";
 import { Input, Textarea, Button } from "../../../ui/Form";
+import { attachmentMarkdown } from "./attachmentMarkdown";
 import AttachmentChips from "./AttachmentChips";
 import { MAX_ATTACHMENTS } from "@atbbs/core/schema";
 
@@ -92,11 +93,7 @@ export default function PostComposer({
   }
 
   function insertAttachment(file: File) {
-    const encoded = encodeURIComponent(file.name);
-    const snippet = file.type.startsWith("image/")
-      ? `![${file.name}](attachment:${encoded})`
-      : `[${file.name}](attachment:${encoded})`;
-    insertSnippet(snippet);
+    insertSnippet(attachmentMarkdown(file));
   }
 
   async function submit(event: SyntheticEvent) {
