@@ -1,4 +1,4 @@
-import { useState, type SyntheticEvent } from "react";
+import { useId, useState, type SyntheticEvent } from "react";
 import { LogIn } from "lucide-react";
 import { useAuth } from "../auth";
 import { useHandleSearch } from "../../identity/useHandleSearch";
@@ -7,25 +7,19 @@ import HandleInput from "../../identity/components/HandleInput";
 import HandleSuggestions from "../../identity/components/HandleSuggestions";
 import { Button } from "../../../ui/Form";
 
-interface LoginFormProps {
-  autoFocus?: boolean;
-  idPrefix?: string;
-}
-
-export default function LoginForm({
-  autoFocus,
-  idPrefix = "login",
-}: LoginFormProps) {
+export default function LoginForm() {
+  const listboxId = useId();
   const { login } = useAuth();
   const [handle, setHandle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const suggestions = useHandleSearch(handle);
-  const dropdown = useDropdown(suggestions.length, (index) =>
-    selectHandle(suggestions[index].handle),
-  );
-  const showSuggestions = dropdown.focused && suggestions.length > 0;
+  const dropdown = useDropdown({
+    query: handle,
+    optionIds: suggestions.map((suggestion) => suggestion.handle),
+    onSelect: (index) => selectHandle(suggestions[index].handle),
+  });
 
   function selectHandle(selected: string) {
     setHandle(selected);
@@ -49,38 +43,41 @@ export default function LoginForm({
     <>
       {error && <p className="text-sm text-red-400 mb-3">{error}</p>}
 
-      <div
-        onFocus={dropdown.onFocus}
-        onBlur={dropdown.onBlur}
-        onKeyDown={dropdown.onKeyDown}
-      >
+      <div>
         <form onSubmit={onSubmit} className="flex gap-2">
           <HandleInput
             name="handle"
             value={handle}
-            onChange={setHandle}
+            onChange={(value) => {
+              setHandle(value);
+              dropdown.onFocus();
+            }}
+            onFocus={dropdown.onFocus}
+            onBlur={dropdown.onBlur}
+            onKeyDown={dropdown.onKeyDown}
+            role="combobox"
+            aria-controls={dropdown.open ? listboxId : undefined}
             required
-            autoFocus={autoFocus}
             className="flex-1"
             aria-autocomplete="list"
-            aria-expanded={showSuggestions}
+            aria-expanded={dropdown.open}
             aria-activedescendant={
               dropdown.activeIndex >= 0
-                ? `${idPrefix}-option-${dropdown.activeIndex}`
+                ? `${listboxId}-option-${dropdown.activeIndex}`
                 : undefined
             }
             aria-label="Enter your handle"
           />
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" disabled={busy} aria-label="Log in">
             {busy ? "..." : <LogIn size={16} />}
           </Button>
         </form>
-        {showSuggestions && (
+        {dropdown.open && (
           <HandleSuggestions
             suggestions={suggestions}
             activeIndex={dropdown.activeIndex}
             onSelect={selectHandle}
-            idPrefix={idPrefix}
+            listboxId={listboxId}
           />
         )}
       </div>

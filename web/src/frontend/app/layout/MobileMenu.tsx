@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { useAuth } from "../../features/auth/auth";
 import { useLoginModal } from "../../features/auth/loginModal";
 import { profileUrl } from "../../app/router/urls";
@@ -20,6 +20,7 @@ const panelStyle = [
 
 export default function MobileMenu({ user, onLogout }: MobileMenuProps) {
   const [open, setOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const { openLogin } = useLoginModal();
 
   function close() {
@@ -30,6 +31,7 @@ export default function MobileMenu({ user, onLogout }: MobileMenuProps) {
     <div className="md:hidden relative">
       <button
         type="button"
+        ref={menuButton}
         onClick={() => setOpen(!open)}
         className="text-neutral-400 hover:text-neutral-300 text-lg px-1"
         aria-label="Menu"
@@ -63,6 +65,7 @@ export default function MobileMenu({ user, onLogout }: MobileMenuProps) {
               type="button"
               onClick={() => {
                 close();
+                menuButton.current?.focus();
                 openLogin();
               }}
               className="text-neutral-300 hover:text-neutral-200"

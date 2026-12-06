@@ -1,51 +1,68 @@
-/** Shared focus/blur and keyboard navigation for dropdown menus. */
+/** Input focus and keyboard navigation for combobox popups. */
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 
-export function useDropdown(
-  optionCount: number,
-  onSelect: (index: number) => void,
-) {
+export function useDropdown({
+  query,
+  optionIds,
+  onSelect,
+}: {
+  query: string;
+  optionIds: string[];
+  onSelect: (index: number) => void;
+}) {
   const [focused, setFocused] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(-1);
-  const blurTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const onSelectRef = useRef(onSelect);
-  onSelectRef.current = onSelect;
+  const optionsKey = JSON.stringify([query, optionIds]);
+  const [selection, setSelection] = useState({ optionsKey, index: -1 });
 
-  function onFocus() {
-    clearTimeout(blurTimeout.current);
-    setFocused(true);
+  if (selection.optionsKey !== optionsKey) {
+    setSelection({ optionsKey, index: -1 });
   }
 
-  function onBlur() {
-    blurTimeout.current = setTimeout(() => {
-      setFocused(false);
-      setActiveIndex(-1);
-    }, 150);
-  }
-
-  function onKeyDown(event: React.KeyboardEvent) {
-    if (optionCount === 0 || !focused) return;
-
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setActiveIndex((prev) => (prev < optionCount - 1 ? prev + 1 : 0));
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setActiveIndex((prev) => (prev > 0 ? prev - 1 : optionCount - 1));
-    } else if (event.key === "Enter" && activeIndex >= 0) {
-      event.preventDefault();
-      onSelectRef.current(activeIndex);
-    } else if (event.key === "Escape") {
-      setFocused(false);
-      setActiveIndex(-1);
-    }
-  }
+  const activeIndex =
+    selection.optionsKey === optionsKey ? selection.index : -1;
+  const optionCount = optionIds.length;
+  const open = focused && optionCount > 0;
 
   function close() {
     setFocused(false);
-    setActiveIndex(-1);
+    setSelection({ optionsKey, index: -1 });
   }
 
-  return { focused, activeIndex, onFocus, onBlur, onKeyDown, close };
+  function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing || !optionCount) return;
+
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      setFocused(true);
+      const index =
+        event.key === "ArrowDown"
+          ? (activeIndex + 1) % optionCount
+          : activeIndex > 0
+            ? activeIndex - 1
+            : optionCount - 1;
+      setSelection({ optionsKey, index });
+    } else if (
+      open &&
+      event.key === "Enter" &&
+      activeIndex >= 0 &&
+      activeIndex < optionCount
+    ) {
+      event.preventDefault();
+      onSelect(activeIndex);
+    } else if (open && event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    }
+  }
+
+  return {
+    open,
+    activeIndex,
+    onFocus: () => setFocused(true),
+    onBlur: close,
+    onKeyDown,
+    close,
+  };
 }

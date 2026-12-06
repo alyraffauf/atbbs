@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useLoginModal } from "../loginModal";
 import { ATPROTO_APPS } from "@atbbs/core";
@@ -7,36 +7,40 @@ import AtprotoAppsCard from "./AtprotoAppsCard";
 
 export default function LoginModal() {
   const { open, closeLogin } = useLoginModal();
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const [apps] = useState(() =>
     [...ATPROTO_APPS].sort(() => Math.random() - 0.5).slice(0, 3),
   );
 
-  useEffect(() => {
-    if (!open) return;
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
 
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") closeLogin();
-    }
-
+    const opener = document.activeElement;
     const previousOverflow = document.body.style.overflow;
+    dialog.showModal();
+    dialog.querySelector("input")?.focus();
     document.body.style.overflow = "hidden";
-    document.addEventListener("keydown", onKeyDown);
 
     return () => {
+      dialog.close();
       document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", onKeyDown);
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
     };
-  }, [open, closeLogin]);
+  }, [open]);
 
   if (!open) return null;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
+      onCancel={(event) => {
+        event.preventDefault();
+        closeLogin();
+      }}
       aria-label="Log in"
       onClick={closeLogin}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/80 px-4 pt-16 md:items-center md:pt-0"
+      className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none open:flex items-start justify-center bg-black/80 px-4 pt-16 md:items-center md:pt-0"
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -63,12 +67,12 @@ export default function LoginModal() {
           account.
         </p>
 
-        <LoginForm autoFocus idPrefix="login-modal" />
+        <LoginForm />
 
         <div className="mt-6">
           <AtprotoAppsCard apps={apps} />
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

@@ -15,21 +15,21 @@ export function useDebouncedAsync<Input, Result>({
   loader,
   emptyValue,
 }: UseDebouncedAsyncOptions<Input, Result>): Result {
-  const [result, setResult] = useState(emptyValue);
+  const [result, setResult] = useState<{ input: Input; value: Result } | null>(
+    null,
+  );
 
   useEffect(() => {
-    if (!enabled) {
-      setResult(emptyValue);
-      return;
-    }
+    setResult(null);
+    if (!enabled) return;
 
     let cancelled = false;
     const timeout = setTimeout(async () => {
       try {
         const loaded = await loader(input);
-        if (!cancelled) setResult(loaded);
+        if (!cancelled) setResult({ input, value: loaded });
       } catch {
-        if (!cancelled) setResult(emptyValue);
+        if (!cancelled) setResult(null);
       }
     }, delay);
 
@@ -39,5 +39,7 @@ export function useDebouncedAsync<Input, Result>({
     };
   }, [delay, emptyValue, enabled, input, loader]);
 
-  return result;
+  return enabled && result && Object.is(result.input, input)
+    ? result.value
+    : emptyValue;
 }
