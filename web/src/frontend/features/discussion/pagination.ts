@@ -20,7 +20,9 @@ export function pageForReply(
 }
 
 export function rkeyFromHash(hash: string): string | null {
-  return hash.startsWith("#reply-") ? hash.slice(7) : null;
+  if (!hash.startsWith("#reply-")) return null;
+  const rkey = hash.slice(7);
+  return rkey.length > 0 ? rkey : null;
 }
 
 export function replyElementId(uri: string): string {
@@ -28,6 +30,11 @@ export function replyElementId(uri: string): string {
 }
 
 export function clampPage(page: number, totalRefs: number): number {
-  const totalPages = Math.max(1, Math.ceil(totalRefs / REPLIES_PER_PAGE));
-  return Math.max(1, Math.min(page, totalPages));
+  const safeTotal =
+    Number.isFinite(totalRefs) && totalRefs > 0 ? Math.floor(totalRefs) : 0;
+  const totalPages = Math.max(1, Math.ceil(safeTotal / REPLIES_PER_PAGE));
+  if (!Number.isFinite(page)) {
+    return page === Infinity ? totalPages : 1;
+  }
+  return Math.max(1, Math.min(Math.trunc(page), totalPages));
 }

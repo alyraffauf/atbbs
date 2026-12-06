@@ -105,6 +105,14 @@ interface HtmlNode {
   children?: HtmlNode[];
 }
 
+function encodeName(raw: string): string {
+  try {
+    return encodeURIComponent(raw);
+  } catch {
+    return encodeURIComponent(raw.replace(/[\uD800-\uDFFF]/g, "\uFFFD"));
+  }
+}
+
 function attachmentFooter(attachments: AttachmentView[], className?: string) {
   return () => (tree: { children: HtmlNode[] }) => {
     const embedded = new Set<AttachmentView>();
@@ -139,7 +147,7 @@ function attachmentFooter(attachments: AttachmentView[], className?: string) {
         type: "element",
         tagName: "a",
         properties: {
-          href: ATTACHMENT_PREFIX + encodeURIComponent(attachment.name),
+          href: ATTACHMENT_PREFIX + encodeName(attachment.name),
           attachmentDownloadUrl: attachment.downloadUrl,
         },
         children: [],

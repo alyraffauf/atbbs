@@ -50,11 +50,13 @@ export function useThreadReplies(
       if (scrolledLocation.current === scrollKey) return;
       scrolledLocation.current = scrollKey;
       node.scrollIntoView({ behavior: "smooth" });
-      if (replyParam) {
+      if (!replyParam) return;
+      const timer = setTimeout(() => {
         setParams((previous) => writePageParam(previous, page), {
           replace: true,
         });
-      }
+      }, 0);
+      return () => clearTimeout(timer);
     },
     [target, location.key, replyParam, page, setParams],
   );
