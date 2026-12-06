@@ -1,6 +1,11 @@
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  skipToken,
+} from "@tanstack/react-query";
 import {
   fetchNews,
+  fetchNewsPost,
   fetchThreadRefs,
   fetchThreadRoot,
   hydrateReplyPage,
@@ -21,7 +26,13 @@ export const boardThreadsInfiniteQuery = (
   readContext: DiscussionReadContext,
 ) =>
   infiniteQueryOptions({
-    queryKey: ["board-threads", bbsDid, slug, readContext.audience] as const,
+    queryKey: [
+      "board-threads",
+      bbsDid,
+      slug,
+      readContext.audience,
+      readContext.viewerDid,
+    ] as const,
     queryFn: ({
       pageParam,
       signal,
@@ -40,10 +51,39 @@ export const boardThreadsInfiniteQuery = (
     refetchOnMount: "always",
   });
 
-export const newsQuery = (bbsDid: string) =>
+export const newsQuery = (
+  bbsDid: string,
+  readContext?: DiscussionReadContext,
+) =>
   queryOptions({
-    queryKey: ["news", bbsDid] as const,
-    queryFn: () => fetchNews(bbsDid),
+    queryKey: [
+      "news",
+      bbsDid,
+      readContext?.audience,
+      readContext?.viewerDid,
+      readContext?.moderation,
+    ] as const,
+    queryFn: readContext
+      ? ({ signal }) => fetchNews(bbsDid, { ...readContext, signal })
+      : skipToken,
+  });
+
+export const newsPostQuery = (
+  bbsDid: string,
+  rkey: string,
+  readContext: DiscussionReadContext,
+) =>
+  queryOptions({
+    queryKey: [
+      "news-post",
+      bbsDid,
+      rkey,
+      readContext.audience,
+      readContext.viewerDid,
+      readContext.moderation,
+    ] as const,
+    queryFn: ({ signal }) =>
+      fetchNewsPost(bbsDid, rkey, { ...readContext, signal }),
   });
 
 export const threadRefsQuery = (
@@ -62,7 +102,15 @@ export const threadRootQuery = (
   readContext: DiscussionReadContext,
 ) =>
   queryOptions({
-    queryKey: ["thread-root", bbsDid, did, tid, readContext.audience] as const,
+    queryKey: [
+      "thread-root",
+      bbsDid,
+      did,
+      tid,
+      readContext.audience,
+      readContext.viewerDid,
+      readContext.moderation,
+    ] as const,
     queryFn: ({ signal }) =>
       fetchThreadRoot(bbsDid, did, tid, {
         moderation: readContext.moderation,
@@ -84,6 +132,8 @@ export const threadPageQuery = (
       page,
       pageRefs.map((ref) => ref.rkey).join("/"),
       readContext.audience,
+      readContext.viewerDid,
+      readContext.moderation,
     ] as const,
     queryFn: ({ signal }) =>
       hydrateReplyPage(threadUri, pageRefs, {

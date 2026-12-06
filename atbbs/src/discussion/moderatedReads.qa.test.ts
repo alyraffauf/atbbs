@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ModerationState } from "../moderation/state";
-import { fetchNews } from "./news";
+import { fetchNews, fetchNewsPost } from "./news";
 import { hydrateReplyPage } from "./thread";
 import { hydrateThreadPage } from "./threads";
 
@@ -252,6 +252,39 @@ describe("other moderated public reads", () => {
     await expect(
       fetchNews(communityDid, { moderation: state, viewerDid: communityDid }),
     ).resolves.toHaveLength(2);
+  });
+
+  it("opens a news permalink outside the index using the current viewer's policy", async () => {
+    const archived = post(
+      communityDid,
+      "archived-news",
+      "2026-01-01T00:00:00Z",
+      {
+        title: "Archived",
+        scope: `at://${communityDid}/xyz.atbbs.site/self`,
+      },
+    );
+    const thread = post(communityDid, "thread", "2026-01-01T00:00:00Z", {
+      title: "On the board",
+    });
+    const requests = installReadMock({
+      records: [archived, thread],
+      backlinkPages: [],
+    });
+    const state = moderation({ hidden: [archived.uri] });
+
+    await expect(
+      fetchNewsPost(communityDid, "archived-news", { moderation: state }),
+    ).resolves.toBeNull();
+    await expect(
+      fetchNewsPost(communityDid, "archived-news", {
+        moderation: state,
+        viewerDid: communityDid,
+      }),
+    ).resolves.toMatchObject({ uri: archived.uri, title: "Archived" });
+    await expect(fetchNewsPost(communityDid, "thread")).resolves.toBeNull();
+    await expect(fetchNewsPost(communityDid, "missing")).resolves.toBeNull();
+    expect(requests).toEqual([]);
   });
 
   it("filters moderated replies and off-page parents for anonymous callers", async () => {

@@ -14,6 +14,7 @@ import { useAuth } from "../../auth/auth";
 import { usePageTitle } from "../../../app/browser/usePageTitle";
 import { truncate } from "@atbbs/core/support";
 import * as limits from "@atbbs/core/schema";
+import { useDiscussionReadContext } from "../../discussion/useDiscussionReadContext";
 import { newsQuery } from "../../../features/discussion/queries";
 import { boardUrl, newsUrl, profileUrl } from "../../../app/router/urls";
 import PostComposer from "../../discussion/components/PostComposer";
@@ -35,12 +36,17 @@ export default function CommunityPage() {
   const { user } = useAuth();
   const [showAllNews, setShowAllNews] = useState(false);
 
-  const { data: news } = useQuery(newsQuery(bbs.identity.did));
+  const { readContext, policy } = useDiscussionReadContext(bbs);
+  const {
+    data: news,
+    isError,
+    refetch,
+  } = useQuery(newsQuery(bbs.identity.did, readContext));
   usePageTitle(`${bbs.site.name} — atbbs`);
 
   const isSysop = user && user.did === bbs.identity.did;
 
-  const postNews = usePostNews(bbs);
+  const postNews = usePostNews(bbs, readContext);
 
   const visibleNews = news
     ? showAllNews
@@ -118,7 +124,16 @@ export default function CommunityPage() {
           </details>
         )}
 
-        {!news ? (
+        {!news && (isError || policy.isError) ? (
+          <p role="alert">
+            Could not load news.{" "}
+            <button
+              onClick={() => void (readContext ? refetch() : policy.refetch())}
+            >
+              Retry
+            </button>
+          </p>
+        ) : !news ? (
           <ListSkeleton />
         ) : news.length ? (
           <>

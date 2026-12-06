@@ -3,7 +3,7 @@ import type { Board, Community } from "@atbbs/core/community";
 import type { NewsPost, Thread } from "@atbbs/core/discussion";
 import { bbsQuery } from "../../../features/community/queries";
 import {
-  newsQuery,
+  newsPostQuery,
   threadRootQuery,
 } from "../../../features/discussion/queries";
 import { queryClient } from "../../../app/queryClient";
@@ -82,7 +82,7 @@ export async function threadLoader({ params }: LoaderFunctionArgs) {
   const did = requiredParam(params, "did");
   const tid = requiredParam(params, "tid");
   const readContext = await loadDiscussionReadContext(bbs);
-  const thread = await queryClient.ensureQueryData(
+  const thread = await queryClient.fetchQuery(
     threadRootQuery(bbs.identity.did, did, tid, readContext),
   );
   return { handle, bbs, thread, readContext } satisfies ThreadLoaderData;
@@ -90,13 +90,16 @@ export async function threadLoader({ params }: LoaderFunctionArgs) {
 
 export interface NewsLoaderData extends CommunityLoaderData {
   item: NewsPost;
+  readContext: DiscussionReadContext;
 }
 
 export async function newsLoader({ params }: LoaderFunctionArgs) {
   const { handle, bbs } = await loadCommunity(params);
   const tid = requiredParam(params, "tid");
-  const news = await queryClient.ensureQueryData(newsQuery(bbs.identity.did));
-  const item = news.find((candidate) => candidate.rkey === tid);
+  const readContext = await loadDiscussionReadContext(bbs);
+  const item = await queryClient.fetchQuery(
+    newsPostQuery(bbs.identity.did, tid, readContext),
+  );
   if (!item) throw new Response("News post not found", { status: 404 });
-  return { handle, bbs, item } satisfies NewsLoaderData;
+  return { handle, bbs, item, readContext } satisfies NewsLoaderData;
 }

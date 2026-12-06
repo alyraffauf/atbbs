@@ -30,6 +30,7 @@ import {
   type ThreadLoaderData,
 } from "./loaders/content";
 import { oauthCallbackLoader } from "../../features/auth/oauthLoader";
+import DiscussionBreadcrumb from "../../features/discussion/components/DiscussionBreadcrumb";
 import { breadcrumbHandle } from "./breadcrumbs";
 import { bbsUrl, boardUrl } from "../../app/router/urls";
 
@@ -38,85 +39,112 @@ export const router = createBrowserRouter([
     element: <Layout />,
     errorElement: <RouteErrorPage />,
     children: [
-      { path: "/", element: <HomePage /> },
-      { path: "/oauth/callback", loader: oauthCallbackLoader },
-      { path: "/account", loader: () => redirect("/") },
       {
-        path: "/account/create",
-        loader: requireNoBBSLoader,
-        element: <CreateCommunityPage />,
-      },
-      {
-        path: "/account/edit",
-        loader: requireSysopBBSLoader,
-        element: <EditCommunityPage />,
-        handle: breadcrumbHandle<SysopBBSLoaderData>(({ user, bbs }) => [
-          { label: bbs.site.name, to: bbsUrl(user.handle) },
-          { label: "Edit" },
-        ]),
-      },
-      {
-        path: "/account/moderate",
-        loader: requireSysopBBSLoader,
-        element: <ModerationPage />,
-        handle: breadcrumbHandle<SysopBBSLoaderData>(({ user, bbs }) => [
-          { label: bbs.site.name, to: bbsUrl(user.handle) },
-          { label: "Moderate" },
-        ]),
-      },
-      {
-        id: "community",
-        path: "/bbs/:handle",
-        loader: communityLoader,
-        element: <Outlet />,
-        handle: breadcrumbHandle<CommunityLoaderData>(({ handle, bbs }) => [
-          { label: bbs.site.name, to: bbsUrl(handle) },
-        ]),
+        errorElement: <RouteErrorPage />,
         children: [
-          { index: true, element: <CommunityPage /> },
+          { path: "/", element: <HomePage /> },
+          { path: "/oauth/callback", loader: oauthCallbackLoader },
+          { path: "/account", loader: () => redirect("/") },
           {
-            path: "board/:slug",
-            loader: boardLoader,
-            element: <BoardPage />,
-            handle: breadcrumbHandle<BoardLoaderData>(({ handle, board }) => [
-              { label: board.name, to: boardUrl(handle, board.slug) },
+            path: "/account/create",
+            loader: requireNoBBSLoader,
+            element: <CreateCommunityPage />,
+          },
+          {
+            path: "/account/edit",
+            loader: requireSysopBBSLoader,
+            element: <EditCommunityPage />,
+            handle: breadcrumbHandle<SysopBBSLoaderData>(({ user, bbs }) => [
+              { label: bbs.site.name, to: bbsUrl(user.handle) },
+              { label: "Edit" },
             ]),
           },
           {
-            path: "thread/:did/:tid",
-            loader: threadLoader,
-            element: <ThreadPage />,
-            handle: breadcrumbHandle<ThreadLoaderData>(
-              ({ handle, bbs, thread }) => {
-                const board = bbs.site.boards.find(
-                  (candidate) => candidate.slug === thread.boardSlug,
-                );
-                return [
-                  ...(board
-                    ? [
-                        {
-                          label: board.name,
-                          to: boardUrl(handle, board.slug),
-                        },
-                      ]
-                    : []),
-                  { label: thread.title },
-                ];
+            path: "/account/moderate",
+            loader: requireSysopBBSLoader,
+            element: <ModerationPage />,
+            handle: breadcrumbHandle<SysopBBSLoaderData>(({ user, bbs }) => [
+              { label: bbs.site.name, to: bbsUrl(user.handle) },
+              { label: "Moderate" },
+            ]),
+          },
+          {
+            id: "community",
+            path: "/bbs/:handle",
+            loader: communityLoader,
+            element: <Outlet />,
+            handle: breadcrumbHandle<CommunityLoaderData>(({ handle, bbs }) => [
+              { label: bbs.site.name, to: bbsUrl(handle) },
+            ]),
+            children: [
+              { index: true, element: <CommunityPage /> },
+              {
+                path: "board/:slug",
+                loader: boardLoader,
+                element: <BoardPage />,
+                handle: breadcrumbHandle<BoardLoaderData>(
+                  ({ handle, board }) => [
+                    { label: board.name, to: boardUrl(handle, board.slug) },
+                  ],
+                ),
               },
-            ),
+              {
+                path: "thread/:did/:tid",
+                loader: threadLoader,
+                element: <ThreadPage />,
+                handle: breadcrumbHandle<ThreadLoaderData>(
+                  ({ handle, bbs, thread, readContext }) => {
+                    const board = bbs.site.boards.find(
+                      (candidate) => candidate.slug === thread.boardSlug,
+                    );
+                    return [
+                      ...(board
+                        ? [
+                            {
+                              label: board.name,
+                              to: boardUrl(handle, board.slug),
+                            },
+                          ]
+                        : []),
+                      {
+                        label: (
+                          <DiscussionBreadcrumb
+                            bbs={bbs}
+                            post={thread}
+                            initialModeration={readContext.moderation}
+                            fallback="Thread"
+                          />
+                        ),
+                      },
+                    ];
+                  },
+                ),
+              },
+              {
+                path: "news/:tid",
+                loader: newsLoader,
+                element: <NewsPage />,
+                handle: breadcrumbHandle<NewsLoaderData>(
+                  ({ bbs, item, readContext }) => [
+                    {
+                      label: (
+                        <DiscussionBreadcrumb
+                          bbs={bbs}
+                          post={{ ...item, did: bbs.identity.did }}
+                          initialModeration={readContext.moderation}
+                          fallback="News"
+                        />
+                      ),
+                    },
+                  ],
+                ),
+              },
+            ],
           },
-          {
-            path: "news/:tid",
-            loader: newsLoader,
-            element: <NewsPage />,
-            handle: breadcrumbHandle<NewsLoaderData>(({ item }) => [
-              { label: item.title },
-            ]),
-          },
+          { path: "/profile/:handle", element: <ProfilePage /> },
+          { path: "*", element: <NotFoundPage /> },
         ],
       },
-      { path: "/profile/:handle", element: <ProfilePage /> },
-      { path: "*", element: <NotFoundPage /> },
     ],
   },
 ]);

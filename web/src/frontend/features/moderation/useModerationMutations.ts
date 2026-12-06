@@ -2,12 +2,12 @@ import { useMutation } from "@tanstack/react-query";
 import { useAuth } from "../auth/auth";
 import { resolveIdentity } from "@atbbs/core/identity";
 import { alertOnError } from "../../app/browser/alerts";
-import { invalidateAllCommunityCaches } from "../../features/community/cache";
+import { invalidateModerationReads } from "../../features/community/cache";
 
 // Shared ban/unban/hide/unhide mutations
 // `ban` accepts either a DID or a handle
 export function useModerationMutations() {
-  const { writer } = useAuth();
+  const { user, writer } = useAuth();
 
   const ban = useMutation({
     mutationFn: async (identifier: string) => {
@@ -17,7 +17,7 @@ export function useModerationMutations() {
         : (await resolveIdentity(identifier)).did;
       await writer.banActor(did);
     },
-    onSuccess: invalidateAllCommunityCaches,
+    onSuccess: () => user && invalidateModerationReads(user.did),
     onError: alertOnError("ban"),
   });
 
@@ -26,7 +26,7 @@ export function useModerationMutations() {
       if (!writer) throw new Error("Not signed in");
       await Promise.all(rkeys.map((rkey) => writer.unbanActor(rkey)));
     },
-    onSuccess: invalidateAllCommunityCaches,
+    onSuccess: () => user && invalidateModerationReads(user.did),
     onError: alertOnError("unban"),
   });
 
@@ -35,7 +35,7 @@ export function useModerationMutations() {
       if (!writer) throw new Error("Not signed in");
       await writer.hidePost(uri);
     },
-    onSuccess: invalidateAllCommunityCaches,
+    onSuccess: () => user && invalidateModerationReads(user.did),
     onError: alertOnError("hide"),
   });
 
@@ -44,7 +44,7 @@ export function useModerationMutations() {
       if (!writer) throw new Error("Not signed in");
       await Promise.all(rkeys.map((rkey) => writer.unhidePost(rkey)));
     },
-    onSuccess: invalidateAllCommunityCaches,
+    onSuccess: () => user && invalidateModerationReads(user.did),
     onError: alertOnError("unhide"),
   });
 

@@ -3,14 +3,18 @@ import { useNavigate } from "react-router-dom";
 import type { PostDraft } from "./components/PostComposer";
 import { alertOnError } from "../../app/browser/alerts";
 import { useAuth } from "../auth/auth";
-import type { Community } from "@atbbs/core/community";
 import type { NewsPost } from "@atbbs/core/discussion";
-import { newsQuery } from "../../features/discussion/queries";
+import {
+  newsQuery,
+  newsPostQuery,
+  type DiscussionReadContext,
+} from "./queries";
+import type { Community } from "@atbbs/core/community";
 import { queryClient } from "../../app/queryClient";
 import { bbsUrl } from "../../app/router/urls";
 import { pendingAttachmentsFromFiles } from "../../features/discussion/browser/pendingAttachment";
 
-export function usePostNews(bbs: Community) {
+export function usePostNews(bbs: Community, context?: DiscussionReadContext) {
   const { writer } = useAuth();
   return useMutation({
     mutationFn: async (input: PostDraft) => {
@@ -22,18 +26,30 @@ export function usePostNews(bbs: Community) {
         attachments: pendingAttachmentsFromFiles(input.files),
       });
     },
-    onSuccess: (record, input) => {
+    onSuccess: async (record, draft) => {
+      const did = bbs.identity.did;
+      const lists = { queryKey: ["news", did] };
+      await queryClient.cancelQueries(lists);
+      await queryClient.invalidateQueries({ ...lists, refetchType: "none" });
+      if (!context || context.audience !== "sysop") return;
       const item: NewsPost = {
         uri: record.uri,
         rkey: record.rkey,
-        title: input.title ?? "",
-        body: input.body,
         createdAt: record.createdAt,
-        attachments: record.attachments.length ? record.attachments : undefined,
+        title: draft.title ?? "",
+        body: draft.body,
+        attachments: record.attachments,
       };
       queryClient.setQueryData<NewsPost[]>(
-        newsQuery(bbs.identity.did).queryKey,
-        (previous) => [item, ...(previous ?? [])],
+        newsQuery(did, context).queryKey,
+        (previous) => [
+          item,
+          ...(previous ?? []).filter((post) => post.rkey !== record.rkey),
+        ],
+      );
+      queryClient.setQueryData(
+        newsPostQuery(did, record.rkey, context).queryKey,
+        item,
       );
     },
     onError: alertOnError("post"),
@@ -48,9 +64,18 @@ export function useDeleteNews(bbsDid: string, handle: string, rkey: string) {
       if (!writer) throw new Error("Not signed in");
       await writer.deletePost(rkey);
     },
-    onSuccess: () => {
-      queryClient.setQueryData<NewsPost[]>(newsQuery(bbsDid).queryKey, (news) =>
-        news?.filter((item) => item.rkey !== rkey),
+    onSuccess: async () => {
+      await queryClient.cancelQueries({
+        queryKey: ["news-post", bbsDid, rkey],
+      });
+      queryClient.setQueriesData(
+        { queryKey: ["news-post", bbsDid, rkey] },
+        null,
+      );
+      const lists = { queryKey: ["news", bbsDid] };
+      await queryClient.cancelQueries(lists);
+      queryClient.setQueriesData<NewsPost[]>(lists, (items) =>
+        items?.filter((item) => item.rkey !== rkey),
       );
       navigate(bbsUrl(handle));
     },

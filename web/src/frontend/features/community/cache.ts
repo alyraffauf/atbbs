@@ -19,12 +19,9 @@ export async function invalidateCommunityReads({
   ]);
 }
 
-export function invalidateAllCommunityCaches() {
-  void queryClient.invalidateQueries({ queryKey: ["bbs"] });
-  void queryClient.invalidateQueries({ queryKey: ["bbs-moderation"] });
-  void queryClient.invalidateQueries({ queryKey: ["sysop-moderation"] });
-  void queryClient.invalidateQueries({ queryKey: ["board-threads"] });
-  void queryClient.invalidateQueries({ queryKey: ["thread-root"] });
-  void queryClient.invalidateQueries({ queryKey: ["thread-page"] });
-  void queryClient.invalidateQueries({ queryKey: ["thread-refs"] });
+export async function invalidateModerationReads(did: string) {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["bbs-moderation", did] }),
+    queryClient.invalidateQueries({ queryKey: ["sysop-moderation", did] }),
+  ]);
 }

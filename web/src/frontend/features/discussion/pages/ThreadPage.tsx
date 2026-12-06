@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useDeferredValue, useState } from "react";
 import { useLoaderData } from "react-router-dom";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import PostComposer from "../components/PostComposer";
 import ThreadPresentation from "../components/ThreadPresentation";
 import { useAuth } from "../../auth/auth";
 import * as limits from "@atbbs/core/schema";
-import { bbsModerationQuery } from "../../../features/moderation/queries";
+import { getPostModeration } from "@atbbs/core/moderation";
+import { useDiscussionReadContext } from "../useDiscussionReadContext";
+import { threadRootQuery } from "../queries";
 import type { Reply } from "@atbbs/core/discussion";
 import { useModerationMutations } from "../../moderation/useModerationMutations";
 import { usePageTitle } from "../../../app/browser/usePageTitle";
@@ -14,12 +16,56 @@ import { useThreadReplies } from "../useThreadReplies";
 import type { ThreadLoaderData } from "../../../app/router/loaders/content";
 
 export default function ThreadPage() {
-  const { handle, bbs, thread, readContext } =
-    useLoaderData() as ThreadLoaderData;
-  const { user } = useAuth();
-  const { data: moderation, isError: moderationIsStale } = useSuspenseQuery(
-    bbsModerationQuery(bbs.identity.pds ?? "", bbs.identity.did),
+  const {
+    handle,
+    bbs,
+    thread: initialThread,
+    readContext: initialContext,
+  } = useLoaderData() as ThreadLoaderData;
+  const { readContext = initialContext, policy } = useDiscussionReadContext(
+    bbs,
+    initialContext.moderation,
   );
+  const { moderation, viewerDid } = readContext;
+  const root = useQuery(
+    threadRootQuery(
+      bbs.identity.did,
+      initialThread.did,
+      initialThread.rkey,
+      readContext,
+    ),
+  );
+  const thread = root.data ?? initialThread;
+  const isVisible = getPostModeration(
+    moderation,
+    thread,
+    viewerDid,
+    bbs.identity.did,
+  ).isVisible;
+  usePageTitle(
+    `${isVisible ? thread.title : "Thread unavailable"} — ${bbs.site.name}`,
+  );
+
+  if (!isVisible) return <p>This thread is unavailable.</p>;
+  return (
+    <ThreadContent
+      {...{ handle, bbs, thread, readContext }}
+      moderationIsStale={policy.isError}
+    />
+  );
+}
+
+function ThreadContent({
+  handle,
+  bbs,
+  thread,
+  readContext,
+  moderationIsStale,
+}: ThreadLoaderData & { moderationIsStale: boolean }) {
+  const { user } = useAuth();
+  const { moderation } = readContext;
+  // Keep the composer mounted while replies load under a changed policy.
+  const replyModeration = useDeferredValue(moderation);
   const {
     page,
     setPage,
@@ -28,14 +74,15 @@ export default function ThreadPage() {
     parentReplies,
     truncated,
     scrollToReply,
-  } = useThreadReplies(thread.uri, readContext);
+  } = useThreadReplies(thread.uri, {
+    ...readContext,
+    moderation: replyModeration,
+  });
   const [replyingTo, setReplyingTo] = useState<{
     uri: string;
     handle: string;
     replyRkey: string;
   } | null>(null);
-
-  usePageTitle(`${thread.title} — ${bbs.site.name}`);
 
   const { createReply, deleteReply, deleteThread } = useThreadMutations({
     bbs,

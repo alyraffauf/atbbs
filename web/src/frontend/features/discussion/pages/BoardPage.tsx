@@ -1,11 +1,13 @@
 import { PenLine } from "lucide-react";
 import { useLoaderData } from "react-router-dom";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../auth/auth";
 import { usePageTitle } from "../../../app/browser/usePageTitle";
 import { relativeDate } from "../../../ui/dates";
 import * as limits from "@atbbs/core/schema";
-import { bbsModerationQuery } from "../../../features/moderation/queries";
+import { getPostModeration } from "@atbbs/core/moderation";
+import { useDiscussionReadContext } from "../useDiscussionReadContext";
 import { boardThreadsInfiniteQuery } from "../../../features/discussion/queries";
 import { threadUrl } from "../../../app/router/urls";
 import ThreadListItem, { ThreadListHeader } from "../components/ThreadListItem";
@@ -15,23 +17,64 @@ import type { BoardLoaderData } from "../../../app/router/loaders/content";
 import { useBoardPosting } from "../useBoardPosting";
 
 export default function BoardPage() {
-  const { handle, bbs, board, readContext } =
-    useLoaderData() as BoardLoaderData;
+  const {
+    handle,
+    bbs,
+    board,
+    readContext: initialContext,
+  } = useLoaderData() as BoardLoaderData;
   const { user } = useAuth();
+  const { readContext = initialContext, policy } = useDiscussionReadContext(
+    bbs,
+    initialContext.moderation,
+  );
+  const { moderation, viewerDid } = readContext;
+  const previousModeration = useRef(moderation);
 
+  const client = useQueryClient();
+  const boardQuery = boardThreadsInfiniteQuery(
+    bbs.identity.did,
+    board.slug,
+    readContext,
+  );
   const {
     data: threadPages,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useInfiniteQuery(
-    boardThreadsInfiniteQuery(bbs.identity.did, board.slug, readContext),
-  );
-  const { data: moderation, isError: moderationIsStale } = useQuery(
-    bbsModerationQuery(bbs.identity.pds ?? "", bbs.identity.did),
-  );
-  const ready = !!threadPages && !!moderation;
-  const threads = threadPages?.pages.flatMap((page) => page.threads) ?? [];
+    isFetchNextPageError,
+    isError,
+    refetch,
+  } = useInfiniteQuery(boardQuery);
+  const { did } = bbs.identity;
+  const { slug } = board;
+  const { audience } = readContext;
+
+  useEffect(() => {
+    if (previousModeration.current === moderation) return;
+    previousModeration.current = moderation;
+    void client
+      .cancelQueries({
+        queryKey: ["board-threads", did, slug, audience, viewerDid],
+        exact: true,
+      })
+      .then(() => refetch());
+  }, [moderation, client, did, slug, audience, viewerDid, refetch]);
+
+  const seen = new Set<string>();
+  const threads =
+    threadPages?.pages.flatMap((page) =>
+      page.threads.filter((thread) => {
+        if (seen.has(thread.uri)) return false;
+        seen.add(thread.uri);
+        return getPostModeration(
+          moderation,
+          thread,
+          viewerDid,
+          bbs.identity.did,
+        ).isVisible;
+      }),
+    ) ?? [];
 
   usePageTitle(`${board.name} — ${bbs.site.name}`);
 
@@ -62,13 +105,18 @@ export default function BoardPage() {
       )}
 
       <div>
-        {moderationIsStale && moderation && (
+        {policy.isError && (
           <p className="text-xs text-amber-500 mb-3">
             Moderation data could not be refreshed. Showing verified cached
             data.
           </p>
         )}
-        {!ready ? (
+        {!threadPages && isError ? (
+          <p role="alert">
+            Could not load threads.{" "}
+            <button onClick={() => void refetch()}>Retry</button>
+          </p>
+        ) : !threadPages ? (
           <ListSkeleton />
         ) : threads.length ? (
           <>
@@ -93,12 +141,19 @@ export default function BoardPage() {
 
       {hasNextPage && (
         <div className="mt-6 text-center">
+          {isFetchNextPageError && (
+            <p role="alert">Could not load the next page.</p>
+          )}
           <button
             onClick={() => fetchNextPage()}
             disabled={isFetchingNextPage}
             className="text-neutral-400 hover:text-neutral-300"
           >
-            {isFetchingNextPage ? "loading..." : "next page →"}
+            {isFetchingNextPage
+              ? "loading..."
+              : isFetchNextPageError
+                ? "retry next page"
+                : "next page →"}
           </button>
         </div>
       )}
