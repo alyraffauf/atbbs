@@ -1,6 +1,7 @@
 import { useId, useState, type SyntheticEvent } from "react";
 import { LogIn } from "lucide-react";
 import { useAuth } from "../auth";
+import { loginErrorMessage } from "../browserOAuth";
 import { useHandleSearch } from "../../identity/useHandleSearch";
 import { useDropdown } from "../../../ui/useDropdown";
 import HandleInput from "../../identity/components/HandleInput";
@@ -34,7 +35,7 @@ export default function LoginForm() {
       await login(handle.trim());
     } catch (err) {
       console.error("Login failed:", err);
-      setError("Couldn't find that handle. Double-check the spelling?");
+      setError(loginErrorMessage(err));
       setBusy(false);
     }
   }

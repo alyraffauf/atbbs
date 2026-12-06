@@ -1,85 +1,19 @@
-/** Browser OAuth for atbbs, backed by atcute. Components use useAuth();
- *  route loaders await ensureAuthReady(). */
+/** Shared browser session for route loaders and React components. */
 
 import { useSyncExternalStore } from "react";
 import { Client } from "@atcute/client";
 import {
-  configureOAuth,
   createAuthorizationUrl,
   deleteStoredSession,
   finalizeAuthorization,
   getSession,
   OAuthUserAgent,
 } from "@atcute/oauth-browser-client";
-import type { ActorResolver, ResolvedActor } from "@atcute/identity-resolver";
-import type { ActorIdentifier } from "@atcute/lexicons/syntax";
 import { resolveIdentity } from "@atbbs/core/identity";
 import { createAtbbsWriterForSession, type AtbbsWriter } from "@atbbs/core";
-import { fetchJson } from "@atbbs/atproto";
+import { IDENTITY_TIMEOUT_MS, initOAuth } from "./browserOAuth";
 
-// --- OAuth setup (deferred until config is available) ---
-
-/** Resolves handles via Slingshot so login attempts don't leak to Bluesky. */
-class SlingshotActorResolver implements ActorResolver {
-  async resolve(actor: ActorIdentifier): Promise<ResolvedActor> {
-    const doc = await resolveIdentity(actor);
-    if (!doc.pds) throw new Error(`No PDS for ${actor}`);
-    return {
-      did: doc.did as ResolvedActor["did"],
-      handle: doc.handle as ResolvedActor["handle"],
-      pds: doc.pds,
-    };
-  }
-}
-
-let oauthConfigured = false;
-let oauthScope = "";
-
-function parseClientMetadata(value: unknown) {
-  if (!value || typeof value !== "object") {
-    throw new Error("OAuth client metadata must be an object.");
-  }
-  const metadata = value as Record<string, unknown>;
-  const redirectUri = Array.isArray(metadata.redirect_uris)
-    ? metadata.redirect_uris[0]
-    : undefined;
-  if (
-    typeof metadata.client_id !== "string" ||
-    typeof redirectUri !== "string" ||
-    typeof metadata.scope !== "string" ||
-    !metadata.scope
-  ) {
-    throw new Error("OAuth client metadata is invalid.");
-  }
-
-  try {
-    new URL(metadata.client_id);
-    new URL(redirectUri);
-  } catch {
-    throw new Error("OAuth client metadata contains an invalid URL.");
-  }
-  return {
-    clientId: metadata.client_id,
-    redirectUri,
-    scope: metadata.scope,
-  };
-}
-
-async function initOAuth(): Promise<void> {
-  if (oauthConfigured) return;
-  const { clientId, redirectUri, scope } = parseClientMetadata(
-    await fetchJson<unknown>("/client-metadata.json"),
-  );
-  oauthScope = scope;
-
-  configureOAuth({
-    metadata: { client_id: clientId, redirect_uri: redirectUri },
-    identityResolver: new SlingshotActorResolver(),
-  });
-  oauthConfigured = true;
-}
-
-// --- Types ---
+import { localReturnPath, loginReturnPath } from "./returnPath";
 
 export interface AuthUser {
   did: string;
@@ -95,8 +29,6 @@ const CURRENT_DID_KEY = "atbbs:current-did";
 const IDENTITY_KEY = "atbbs:identity-v1";
 const POST_LOGIN_KEY = "atbbs:post-login-redirect";
 
-// --- Module-level auth state ---
-//
 // Intentionally outside React so both components (useAuth) and route
 // loaders (ensureAuthReady/getCurrentUser) can read it.
 
@@ -107,8 +39,14 @@ let currentClient: Client | null = null;
 
 let initPromise: Promise<void> | null = null;
 let callbackPromise: Promise<void> | null = null;
+let accountGeneration = 0;
+let sessionWrites = Promise.resolve();
 
-// --- Change notification (for useSyncExternalStore) ---
+function serializeSessionWrite(write: () => Promise<void>) {
+  const pending = sessionWrites.then(write);
+  sessionWrites = pending.catch(() => {});
+  return pending;
+}
 
 const listeners = new Set<() => void>();
 
@@ -121,138 +59,180 @@ function subscribeToChanges(callback: () => void) {
   return () => listeners.delete(callback);
 }
 
-// --- Internal helpers ---
-
-async function setSignedIn(oauthAgent: OAuthUserAgent) {
-  const rpc = new Client({ handler: oauthAgent });
-  const did = oauthAgent.sub;
-
-  let cachedIdentity: Partial<AuthUser> = {};
+function readStoredDid(): string | null {
   try {
-    const stored = JSON.parse(localStorage.getItem(IDENTITY_KEY) ?? "null");
-    if (stored?.version === 1 && stored.did === did) cachedIdentity = stored;
+    return localStorage.getItem(CURRENT_DID_KEY);
   } catch {
-    cachedIdentity = {};
-  }
-  let handle = cachedIdentity.handle ?? did;
-  let pdsUrl = cachedIdentity.pdsUrl ?? "";
-  try {
-    const doc = await resolveIdentity(did);
-    handle = doc.handle;
-    pdsUrl = doc.pds ?? "";
-    localStorage.setItem(
-      IDENTITY_KEY,
-      JSON.stringify({ version: 1, did, handle, pdsUrl }),
-    );
-  } catch {
-    // Offline; the visibilitychange listener below will retry on next focus.
-  }
-
-  currentClient = rpc;
-  currentWriter = createAtbbsWriterForSession(rpc, did, pdsUrl);
-  currentUser = { did, handle, pdsUrl };
-  status = "signedIn";
-
-  try {
-    localStorage.setItem(CURRENT_DID_KEY, did);
-  } catch {
-    // storage full or blocked — non-fatal
+    return null;
   }
 }
 
-async function retryIdentityIfUnresolved() {
-  if (!currentUser) return;
-  if (currentUser.handle !== currentUser.did && currentUser.pdsUrl) return;
+function cacheIdentity(user: AuthUser) {
   try {
-    const doc = await resolveIdentity(currentUser.did);
-    currentUser = {
-      did: currentUser.did,
-      handle: doc.handle,
-      pdsUrl: doc.pds ?? currentUser.pdsUrl,
-    };
-    if (currentClient) {
-      currentWriter = createAtbbsWriterForSession(
-        currentClient,
-        currentUser.did,
-        currentUser.pdsUrl,
-      );
-    }
-    localStorage.setItem(
-      IDENTITY_KEY,
-      JSON.stringify({ version: 1, ...currentUser }),
-    );
-    notifyListeners();
+    localStorage.setItem(IDENTITY_KEY, JSON.stringify({ version: 1, ...user }));
   } catch {
-    // still offline; next focus will try again
+    // The current session can still run without the cache.
   }
+}
+
+async function resolveUser(user: AuthUser): Promise<AuthUser> {
+  try {
+    const doc = await resolveIdentity(user.did, {
+      timeoutMs: IDENTITY_TIMEOUT_MS,
+    });
+    return { ...user, handle: doc.handle, pdsUrl: doc.pds ?? user.pdsUrl };
+  } catch {
+    return user;
+  }
+}
+
+async function setSignedIn(
+  oauthAgent: OAuthUserAgent,
+  operation: {
+    generation: number;
+    storedDid: string | null;
+    remember: boolean;
+  },
+) {
+  if (operation.generation !== accountGeneration) return;
+  const did = oauthAgent.sub;
+  let fallback: AuthUser = { did, handle: did, pdsUrl: "" };
+  try {
+    const stored = JSON.parse(localStorage.getItem(IDENTITY_KEY) ?? "null");
+    if (stored?.version === 1 && stored.did === did) {
+      fallback = { did, handle: stored.handle, pdsUrl: stored.pdsUrl };
+    }
+  } catch {
+    // Use the DID if the cache is unavailable.
+  }
+  const user = await resolveUser(fallback);
+  if (
+    operation.generation !== accountGeneration ||
+    readStoredDid() !== operation.storedDid
+  )
+    return;
+
+  currentClient = new Client({ handler: oauthAgent });
+  currentWriter = createAtbbsWriterForSession(currentClient, did, user.pdsUrl);
+  currentUser = user;
+  status = "signedIn";
+  if (user !== fallback) cacheIdentity(user);
+  if (operation.remember) {
+    try {
+      localStorage.setItem(CURRENT_DID_KEY, did);
+    } catch {
+      // The current session can still run without the saved DID.
+    }
+  }
+  notifyListeners();
+}
+
+async function retryIdentityIfUnresolved() {
+  const user = currentUser;
+  const client = currentClient;
+  if (!user || !client || (user.handle !== user.did && user.pdsUrl)) return;
+  const generation = accountGeneration;
+  const storedDid = readStoredDid();
+  const resolved = await resolveUser(user);
+  if (
+    generation !== accountGeneration ||
+    readStoredDid() !== storedDid ||
+    currentUser !== user ||
+    resolved === user
+  )
+    return;
+
+  currentWriter = createAtbbsWriterForSession(
+    client,
+    user.did,
+    resolved.pdsUrl,
+  );
+  currentUser = resolved;
+  cacheIdentity(resolved);
+  notifyListeners();
+}
+
+function clearAccount(nextStatus: Status) {
+  currentUser = null;
+  currentWriter = null;
+  currentClient = null;
+  status = nextStatus;
+}
+
+async function restoreSession(did: string, generation: number): Promise<void> {
+  try {
+    await initOAuth();
+    if (generation !== accountGeneration || readStoredDid() !== did) return;
+    const session = await getSession(did as Did, { allowStale: true });
+    await setSignedIn(new OAuthUserAgent(session), {
+      generation,
+      storedDid: did,
+      remember: false,
+    });
+  } catch (error) {
+    if (generation !== accountGeneration || readStoredDid() !== did) return;
+    console.warn("Could not resume OAuth session:", error);
+    clearAccount("signedOut");
+    notifyListeners();
+  }
+}
+
+function restoreStoredAccount() {
+  const generation = ++accountGeneration;
+  const did = readStoredDid();
+  clearAccount(did ? "loading" : "signedOut");
+  initPromise = did ? restoreSession(did, generation) : Promise.resolve();
+  notifyListeners();
+}
+
+/** Waits for the latest account transition, including one started during restore. */
+export async function ensureAuthReady(): Promise<void> {
+  if (!initPromise) restoreStoredAccount();
+  let pending;
+  do {
+    pending = initPromise;
+    await pending;
+  } while (pending !== initPromise);
 }
 
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") retryIdentityIfUnresolved();
+    if (document.visibilityState === "visible")
+      void retryIdentityIfUnresolved();
+  });
+  window.addEventListener("storage", (event) => {
+    if (
+      event.storageArea === localStorage &&
+      (event.key === CURRENT_DID_KEY || event.key === null)
+    ) {
+      restoreStoredAccount();
+    }
   });
 }
 
-function setSignedOut() {
-  currentUser = null;
-  currentWriter = null;
-  currentClient = null;
-  status = "signedOut";
-}
-
-// --- Session restore (runs on page load) ---
-
-async function restoreSession(): Promise<void> {
-  try {
-    await initOAuth();
-    const did = localStorage.getItem(CURRENT_DID_KEY);
-    if (!did) {
-      setSignedOut();
-      return;
-    }
-    const session = await getSession(did as Did, { allowStale: true });
-    await setSignedIn(new OAuthUserAgent(session));
-  } catch (e) {
-    console.warn("Could not resume OAuth session:", e);
-    setSignedOut();
-  } finally {
-    notifyListeners();
-  }
-}
-
-/** Resolves once session restore has been attempted. */
-export function ensureAuthReady(): Promise<void> {
-  if (!initPromise) initPromise = restoreSession();
-  return initPromise;
-}
-
-// Start restoring immediately so it's already in flight by the time the
-// first loader fires.
-ensureAuthReady();
+void ensureAuthReady();
 
 export function getCurrentUser(): AuthUser | null {
   return currentUser;
 }
 
-// --- Login ---
-
 async function login(handle: string): Promise<void> {
-  // Remember where to send the user after the OAuth round-trip, but never
-  // back to /oauth/callback (that would loop).
-  try {
-    const here = window.location.pathname;
-    const dest = here.startsWith("/oauth/") ? "/" : here;
-    sessionStorage.setItem(POST_LOGIN_KEY, dest);
-  } catch {
-    // non-fatal
-  }
-
-  await initOAuth();
+  const generation = accountGeneration;
+  const destination = loginReturnPath(new URL(window.location.href));
+  const scope = await initOAuth();
   const url = await createAuthorizationUrl({
     target: { type: "account", identifier: handle as `${string}.${string}` },
-    scope: oauthScope,
+    scope,
   });
 
+  if (generation !== accountGeneration) {
+    throw new Error("Account changed while starting sign-in");
+  }
+  try {
+    sessionStorage.setItem(POST_LOGIN_KEY, destination);
+  } catch {
+    // Sign-in can still return to the home page.
+  }
   window.location.assign(url);
 }
 
@@ -261,19 +241,23 @@ export function takePostLoginRedirect(): string | null {
   try {
     const path = sessionStorage.getItem(POST_LOGIN_KEY);
     sessionStorage.removeItem(POST_LOGIN_KEY);
-    return path;
+    return localReturnPath(path, location.origin);
   } catch {
     return null;
   }
 }
 
-// --- OAuth callback ---
-
 /** Exchanges the OAuth code for a session. Safe to call twice (StrictMode). */
 export function completeAuthCallback(): Promise<void> {
   if (callbackPromise) return callbackPromise;
-  callbackPromise = (async () => {
+  const generation = ++accountGeneration;
+  const storedDid = readStoredDid();
+  clearAccount("loading");
+  callbackPromise = serializeSessionWrite(async () => {
+    if (generation !== accountGeneration) return;
     await initOAuth();
+    if (generation !== accountGeneration || readStoredDid() !== storedDid)
+      return;
 
     const fromQuery = new URLSearchParams(location.search);
     const fromHash = new URLSearchParams(location.hash.slice(1));
@@ -285,44 +269,48 @@ export function completeAuthCallback(): Promise<void> {
     }
 
     // Scrub the code from the URL so a refresh doesn't re-exchange.
-    history.replaceState(null, "", location.pathname);
+    history.replaceState(history.state, "", location.pathname);
 
     const { session } = await finalizeAuthorization(params);
-    await setSignedIn(new OAuthUserAgent(session));
-    initPromise = Promise.resolve();
-    notifyListeners();
-  })();
+    await setSignedIn(new OAuthUserAgent(session), {
+      generation,
+      storedDid,
+      remember: true,
+    });
+  });
+  initPromise = callbackPromise.catch(() => {
+    if (generation === accountGeneration) restoreStoredAccount();
+  });
+  notifyListeners();
   return callbackPromise;
 }
 
-// --- Logout ---
-
 async function logout(): Promise<void> {
-  if (currentUser) {
-    try {
-      const session = await getSession(currentUser.did as Did, {
-        allowStale: true,
-      });
-      await new OAuthUserAgent(session).signOut();
-    } catch {
-      try {
-        deleteStoredSession(currentUser.did as Did);
-      } catch {
-        // non-fatal
-      }
-    }
+  const did = currentUser?.did ?? readStoredDid();
+  const storedDid = readStoredDid();
+  ++accountGeneration;
+  if (!did || did === storedDid) {
     try {
       localStorage.removeItem(CURRENT_DID_KEY);
       localStorage.removeItem(IDENTITY_KEY);
     } catch {
-      // non-fatal
+      // Clear this tab even if storage is unavailable.
     }
   }
-  setSignedOut();
+  clearAccount("signedOut");
+  initPromise = Promise.resolve();
+  const cleanup = serializeSessionWrite(async () => {
+    if (!did) return;
+    try {
+      const session = await getSession(did as Did, { allowStale: true });
+      await new OAuthUserAgent(session).signOut();
+    } catch {
+      deleteStoredSession(did as Did);
+    }
+  });
   notifyListeners();
+  await cleanup.catch(() => {});
 }
-
-// --- React hook ---
 
 interface AuthSnapshot {
   status: Status;

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "./auth";
 
 interface LoginModalCtx {
   open: boolean;
@@ -10,22 +11,25 @@ interface LoginModalCtx {
 const LoginModalContext = createContext<LoginModalCtx | null>(null);
 
 export function LoginModalProvider({ children }: { children: ReactNode }) {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const open = searchParams.get("login") === "1";
-  const openLogin = useCallback(() => {
-    setSearchParams((params) => {
-      const nextParams = new URLSearchParams(params);
-      nextParams.set("login", "1");
-      return nextParams;
-    });
-  }, [setSearchParams]);
-  const closeLogin = useCallback(() => {
-    setSearchParams((params) => {
-      const nextParams = new URLSearchParams(params);
-      nextParams.delete("login");
-      return nextParams;
-    });
-  }, [setSearchParams]);
+  const { status } = useAuth();
+  const { pathname, search, hash } = useLocation();
+  const navigate = useNavigate();
+  const open =
+    status === "signedOut" && new URLSearchParams(search).get("login") === "1";
+  const setOpen = useCallback(
+    (show: boolean) => {
+      const params = new URLSearchParams(search);
+      if (show) params.set("login", "1");
+      else {
+        params.delete("login");
+        if (pathname === "/") params.delete("next");
+      }
+      void navigate({ pathname, search: params.toString(), hash });
+    },
+    [pathname, search, hash, navigate],
+  );
+  const openLogin = useCallback(() => setOpen(true), [setOpen]);
+  const closeLogin = useCallback(() => setOpen(false), [setOpen]);
 
   return (
     <LoginModalContext.Provider value={{ open, openLogin, closeLogin }}>

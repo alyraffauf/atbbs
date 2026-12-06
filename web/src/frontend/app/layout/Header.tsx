@@ -14,8 +14,9 @@ export default function Header() {
   const navigate = useNavigate();
 
   async function onLogout() {
-    await logout();
-    navigate("/");
+    const signedOut = logout();
+    void navigate("/", { replace: true });
+    await signedOut;
   }
 
   return (

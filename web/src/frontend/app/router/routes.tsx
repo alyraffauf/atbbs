@@ -29,10 +29,26 @@ import {
   type NewsLoaderData,
   type ThreadLoaderData,
 } from "./loaders/content";
+import AccountRoute from "../../features/auth/components/AccountRoute";
 import { oauthCallbackLoader } from "../../features/auth/oauthLoader";
 import DiscussionBreadcrumb from "../../features/discussion/components/DiscussionBreadcrumb";
 import { breadcrumbHandle } from "./breadcrumbs";
 import { bbsUrl, boardUrl } from "../../app/router/urls";
+
+// React Router strips the fragment from loader requests.
+function pendingAccountHash(): string {
+  return router.state.navigation.location?.hash ?? window.location.hash;
+}
+
+function withAccountHash<Result>(
+  loader: (args: Parameters<typeof requireNoBBSLoader>[0]) => Result,
+) {
+  return (args: Parameters<typeof requireNoBBSLoader>[0]) =>
+    loader({
+      ...args,
+      getHash: pendingAccountHash,
+    });
+}
 
 export const router = createBrowserRouter([
   {
@@ -47,13 +63,21 @@ export const router = createBrowserRouter([
           { path: "/account", loader: () => redirect("/") },
           {
             path: "/account/create",
-            loader: requireNoBBSLoader,
-            element: <CreateCommunityPage />,
+            loader: withAccountHash(requireNoBBSLoader),
+            element: (
+              <AccountRoute>
+                <CreateCommunityPage />
+              </AccountRoute>
+            ),
           },
           {
             path: "/account/edit",
-            loader: requireSysopBBSLoader,
-            element: <EditCommunityPage />,
+            loader: withAccountHash(requireSysopBBSLoader),
+            element: (
+              <AccountRoute>
+                <EditCommunityPage />
+              </AccountRoute>
+            ),
             handle: breadcrumbHandle<SysopBBSLoaderData>(({ user, bbs }) => [
               { label: bbs.site.name, to: bbsUrl(user.handle) },
               { label: "Edit" },
@@ -61,8 +85,12 @@ export const router = createBrowserRouter([
           },
           {
             path: "/account/moderate",
-            loader: requireSysopBBSLoader,
-            element: <ModerationPage />,
+            loader: withAccountHash(requireSysopBBSLoader),
+            element: (
+              <AccountRoute>
+                <ModerationPage />
+              </AccountRoute>
+            ),
             handle: breadcrumbHandle<SysopBBSLoaderData>(({ user, bbs }) => [
               { label: bbs.site.name, to: bbsUrl(user.handle) },
               { label: "Moderate" },
