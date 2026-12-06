@@ -11,6 +11,7 @@ import {
 } from "./queries";
 import type { Community } from "@atbbs/core/community";
 import { queryClient } from "../../app/queryClient";
+import { pendingNewsKey } from "./newsCache";
 import { bbsUrl } from "../../app/router/urls";
 import { pendingAttachmentsFromFiles } from "../../features/discussion/browser/pendingAttachment";
 
@@ -32,7 +33,6 @@ export function usePostNews(bbs: Community, context?: DiscussionReadContext) {
       const lists = { queryKey: ["news", did] };
       await queryClient.cancelQueries(lists);
       await queryClient.invalidateQueries({ ...lists, refetchType: "none" });
-      if (!context || context.audience !== "sysop") return;
       const item: NewsPost = {
         uri: record.uri,
         rkey: record.rkey,
@@ -41,6 +41,14 @@ export function usePostNews(bbs: Community, context?: DiscussionReadContext) {
         body: draft.body,
         attachments: record.attachments,
       };
+      queryClient.setQueryData<NewsPost[]>(
+        pendingNewsKey(did),
+        (previous = []) => [
+          item,
+          ...previous.filter((post) => post.rkey !== item.rkey),
+        ],
+      );
+      if (context?.viewerDid !== did) return;
       queryClient.setQueryData<NewsPost[]>(
         newsQuery(did, context).queryKey,
         (previous) => [
@@ -75,6 +83,9 @@ export function useDeleteNews(bbsDid: string, handle: string, rkey: string) {
       );
       const lists = { queryKey: ["news", bbsDid] };
       await queryClient.cancelQueries(lists);
+      queryClient.setQueryData<NewsPost[]>(pendingNewsKey(bbsDid), (items) =>
+        items?.filter((item) => item.rkey !== rkey),
+      );
       queryClient.setQueriesData<NewsPost[]>(lists, (items) =>
         items?.filter((item) => item.rkey !== rkey),
       );

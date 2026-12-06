@@ -14,6 +14,7 @@ import {
 } from "@atbbs/core/discussion";
 import type { ModerationState } from "@atbbs/core/moderation";
 
+import { mergeIndexedNews } from "./newsCache";
 import { mergeConfirmedReplyRefs } from "./cache";
 import { refToUri } from "./pagination";
 
@@ -67,7 +68,12 @@ export const newsQuery = (
       readContext?.moderation,
     ] as const,
     queryFn: readContext
-      ? ({ signal }) => fetchNews(bbsDid, { ...readContext, signal })
+      ? async ({ signal, client }) => {
+          const posts = await fetchNews(bbsDid, { ...readContext, signal });
+          return !signal.aborted && readContext.viewerDid === bbsDid
+            ? mergeIndexedNews(client, bbsDid, posts)
+            : posts;
+        }
       : skipToken,
   });
 

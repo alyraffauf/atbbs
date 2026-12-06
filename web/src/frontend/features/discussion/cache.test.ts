@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { POST } from "@atbbs/core";
 import {
+  fetchNews,
   fetchThreadRefs,
   hydrateReplyPage,
   type ReplyRef,
@@ -12,10 +13,17 @@ import {
   removeDeletedThread,
 } from "./cache";
 import { refToUri } from "./pagination";
-import { threadPageQuery, threadRefsQuery, threadRootQuery } from "./queries";
+import { pendingNewsKey } from "./newsCache";
+import {
+  newsQuery,
+  threadPageQuery,
+  threadRefsQuery,
+  threadRootQuery,
+} from "./queries";
 
 vi.mock("@atbbs/core/discussion", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@atbbs/core/discussion")>()),
+  fetchNews: vi.fn(),
   fetchThreadRefs: vi.fn(),
   hydrateReplyPage: vi.fn(),
 }));
@@ -154,4 +162,27 @@ it("evicts the deleted thread root for every viewer", async () => {
   expect(client.getQueryState(rootKey)).toBeUndefined();
   expect(client.getQueryState(sysopKey)).toBeUndefined();
   expect(client.getQueryState(refsQuery.queryKey)).toBeUndefined();
+});
+
+it("keeps a confirmed news post visible only to its sysop until the index catches up", async () => {
+  const post = {
+    uri: refToUri(makeRef("news", community)),
+    rkey: "news",
+    title: "Update",
+    body: "Details",
+    createdAt: "2026-01-01T00:00:00Z",
+  };
+  const sysop = newsQuery(community, {
+    ...context,
+    audience: "sysop",
+    viewerDid: community,
+  });
+  client.setQueryData(pendingNewsKey(community), [post]);
+  vi.mocked(fetchNews).mockResolvedValue([]);
+  expect(await client.fetchQuery(newsQuery(community, context))).toEqual([]);
+  expect(await client.fetchQuery(sysop)).toEqual([post]);
+  vi.mocked(fetchNews).mockResolvedValue([post]);
+  expect(await client.fetchQuery(sysop)).toEqual([post]);
+  vi.mocked(fetchNews).mockResolvedValue([]);
+  expect(await client.fetchQuery(sysop)).toEqual([]);
 });
