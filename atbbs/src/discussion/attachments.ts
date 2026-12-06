@@ -14,6 +14,7 @@ export interface PendingAttachment {
   mediaType: string;
   originalSize: number;
   read(): Promise<Uint8Array>;
+  readEncoded?(): Promise<{ bytes: Uint8Array; mediaType: string }>;
 }
 
 type Attachment = Omit<XyzAtbbsPost.Attachment, "$type">;
@@ -46,12 +47,18 @@ export async function uploadAttachments(
     if (pendingAttachment.originalSize > MAX_ATTACHMENT_BYTES) {
       throw new Error("Attachment exceeds the 1,000,000-byte limit");
     }
-    const bytes = await pendingAttachment.read();
-    const blob = await uploadBlob(
-      repo.client,
-      bytes,
-      pendingAttachment.mediaType,
-    );
+    const { bytes, mediaType } = pendingAttachment.readEncoded
+      ? await pendingAttachment.readEncoded()
+      : {
+          bytes: await pendingAttachment.read(),
+          mediaType: pendingAttachment.mediaType,
+        };
+    if (bytes.byteLength > MAX_ATTACHMENT_BYTES) {
+      throw new Error(
+        "Attachment exceeds the 1,000,000-byte limit after encoding",
+      );
+    }
+    const blob = await uploadBlob(repo.client, bytes, mediaType);
     attachments.push({
       file: blob as unknown as Attachment["file"],
       name: pendingAttachment.name,

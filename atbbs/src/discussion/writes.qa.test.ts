@@ -127,3 +127,43 @@ describe("authenticated writes", () => {
     ]);
   });
 });
+
+it("uploads the encoded media type and rejects encoded bytes over the limit", async () => {
+  const post = vi.fn(async () => ({
+    ok: true,
+    data: { blob: { ref: { $link: "cid" } } },
+  }));
+  const repo = {
+    did: "did:plc:test",
+    client: { post },
+  } as unknown as AuthenticatedRepo;
+  const attachment = {
+    name: "image.gif",
+    originalSize: 1,
+    mediaType: "image/gif",
+    read: async () => new Uint8Array([1]),
+    readEncoded: async () => ({
+      bytes: new Uint8Array([2]),
+      mediaType: "image/png",
+    }),
+  };
+
+  await uploadAttachments(repo, [attachment]);
+  expect(post).toHaveBeenCalledWith("com.atproto.repo.uploadBlob", {
+    input: new Uint8Array([2]),
+    headers: { "content-type": "image/png" },
+  });
+  post.mockClear();
+  await expect(
+    uploadAttachments(repo, [
+      {
+        ...attachment,
+        readEncoded: async () => ({
+          bytes: new Uint8Array(1_000_001),
+          mediaType: "image/png",
+        }),
+      },
+    ]),
+  ).rejects.toThrow("1,000,000-byte limit");
+  expect(post).not.toHaveBeenCalled();
+});
