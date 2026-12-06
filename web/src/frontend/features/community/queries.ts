@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { PIN } from "@atbbs/core";
 import {
-  fetchDiscovery,
+  fetchDiscoveryResult,
   fetchHomeSysopInfo,
   fetchPins,
   resolveCommunity,
@@ -33,7 +33,10 @@ export const pinsQuery = (pdsUrl: string, did: string) =>
   });
 
 export const discoveryQuery = () =>
-  queryOptions({ queryKey: ["discovery"] as const, queryFn: fetchDiscovery });
+  queryOptions({
+    queryKey: ["discovery"] as const,
+    queryFn: fetchDiscoveryResult,
+  });
 
 export const pinCountsQuery = (dids: string[]) =>
   queryOptions({

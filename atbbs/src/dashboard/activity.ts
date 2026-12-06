@@ -2,7 +2,7 @@
 
 import { fetchAndHydrate } from "../discussion/hydration";
 import { resolveIdentitiesBatch } from "../identity/service";
-import { listRecords, parseAtUri } from "@atbbs/atproto";
+import { isNotFound, listRecords, parseAtUri } from "@atbbs/atproto";
 import { POST } from "../config";
 import { isPostRecord } from "../schema/records";
 import { allSettledBounded, reportPartialFailures } from "../support/batch";
@@ -55,6 +55,14 @@ export async function fetchActivity(
   pdsUrl: string,
   maxItems = 50,
 ): Promise<ActivityItem[]> {
+  return (await fetchActivityResult(did, pdsUrl, maxItems)).items;
+}
+
+export async function fetchActivityResult(
+  did: string,
+  pdsUrl: string,
+  maxItems = 50,
+) {
   const SCAN_LIMIT = 50;
   const allPosts = (
     await listRecords(pdsUrl, did, POST, {
@@ -97,6 +105,14 @@ export async function fetchActivity(
     (target) => fetchBacklinkItems(target, did),
     ACTIVITY_CONCURRENCY,
   );
+  const failures = results.filter(
+    (result) => result.status === "rejected" && !isNotFound(result.reason),
+  );
+  const missingIdentities = validPosts.length - targets.length;
+  const isPartial = failures.length + missingIdentities > 0;
+  if (targets.length > 0 && failures.length === targets.length) {
+    throw new Error("Could not look up activity.");
+  }
   reportPartialFailures("Activity lookup", results);
 
   const seen = new Map<string, ActivityItem>();
@@ -107,7 +123,8 @@ export async function fetchActivity(
     const key = item.replyUri;
     if (!seen.has(key) || item.type === "parent_reply") seen.set(key, item);
   }
-  return [...seen.values()]
+  const recentItems = [...seen.values()]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, maxItems);
+  return { items: recentItems, isPartial };
 }

@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { fetchActivity, fetchMyThreads } from "@atbbs/core/dashboard";
+import { fetchActivityResult, fetchMyThreads } from "@atbbs/core/dashboard";
 
 export const myThreadsQuery = (pdsUrl: string, did: string) =>
   queryOptions({
@@ -10,5 +10,5 @@ export const myThreadsQuery = (pdsUrl: string, did: string) =>
 export const activityQuery = (pdsUrl: string, did: string) =>
   queryOptions({
     queryKey: ["activity", did] as const,
-    queryFn: () => fetchActivity(did, pdsUrl),
+    queryFn: () => fetchActivityResult(did, pdsUrl),
   });

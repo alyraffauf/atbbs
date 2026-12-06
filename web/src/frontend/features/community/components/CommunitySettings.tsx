@@ -11,6 +11,7 @@ interface CommunitySettingsProps {
   userHandle: string;
   userDid: string;
   bbsName: string | null;
+  isDeleting: boolean;
   onDelete: () => void;
 }
 
@@ -20,6 +21,7 @@ export default function CommunitySettings({
   userDid,
   bbsName,
   onDelete,
+  isDeleting,
 }: CommunitySettingsProps) {
   const { data: avatar } = useQuery({
     ...avatarQuery(userDid),
@@ -77,12 +79,15 @@ export default function CommunitySettings({
       <button
         type="button"
         onClick={onDelete}
+        disabled={isDeleting}
         className="group flex items-center justify-between py-3 -mx-3 px-3 rounded text-left hover:bg-red-400/10"
       >
         <div className="flex items-center gap-3">
           <Trash2 size={16} className="text-red-400 group-hover:text-red-500" />
           <div>
-            <div className="text-red-400 group-hover:text-red-500">Delete</div>
+            <div className="text-red-400 group-hover:text-red-500">
+              {isDeleting ? "Deleting…" : "Delete"}
+            </div>
             <div className="text-xs text-neutral-400">
               Remove your community.
             </div>

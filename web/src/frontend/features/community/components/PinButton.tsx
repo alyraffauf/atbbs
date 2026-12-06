@@ -29,12 +29,34 @@ export default function PinButton({ bbsDid }: PinButtonProps) {
   if (!user) return null;
 
   return (
-    <ActionButton
-      onClick={() => togglePin.mutate()}
-      icon={pinRkey ? PinOff : Pin}
-      disabled={pins.isPending || togglePin.isPending}
-    >
-      {pinRkey ? "unpin" : "pin"}
-    </ActionButton>
+    <div>
+      <ActionButton
+        onClick={() => togglePin.mutate()}
+        icon={pinRkey ? PinOff : Pin}
+        disabled={
+          !writer || pins.isPending || pins.isError || togglePin.isPending
+        }
+      >
+        {pinRkey ? "unpin" : "pin"}
+      </ActionButton>
+      {pins.isError && (
+        <div className="text-xs">
+          <p role="alert">Could not load pins.</p>
+          <button
+            type="button"
+            className="underline"
+            disabled={pins.isFetching}
+            onClick={() => void pins.refetch()}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+      {togglePin.isError && (
+        <p role="alert" className="text-xs">
+          Could not update this pin. {togglePin.error.message}
+        </p>
+      )}
+    </div>
   );
 }

@@ -1,10 +1,16 @@
 /** Fetch a random list of BBSes from the Lightrail API, with avatars. */
 
-import { getAvatars, resolveIdentitiesBatch } from "../identity/service";
+import { getAvatars, resolveIdentity } from "../identity/service";
 import { SERVICES, SITE } from "../config";
-import { isSiteRecord, type SiteRecord } from "../schema/records";
-import { fetchJson, makeAtUri, malformed, parseAtUri } from "@atbbs/atproto";
-import { getRecordsByUri } from "../support/records";
+import { isSiteRecord } from "../schema/records";
+import {
+  fetchJson,
+  getRecordByUri,
+  isNotFound,
+  makeAtUri,
+  malformed,
+} from "@atbbs/atproto";
+import { allSettledBounded, reportPartialFailures } from "../support/batch";
 import type { Did } from "@atcute/lexicons/syntax";
 
 export interface DiscoveredBBS {
@@ -20,6 +26,10 @@ interface LightrailRepo {
 }
 
 export async function fetchDiscovery(): Promise<DiscoveredBBS[]> {
+  return (await fetchDiscoveryResult()).items;
+}
+
+export async function fetchDiscoveryResult() {
   const data = await fetchJson<{ repos: LightrailRepo[] }>(
     `${SERVICES.lightrail}/com.atproto.sync.listReposByCollection?collection=${SITE}&limit=50`,
   );
@@ -33,41 +43,37 @@ export async function fetchDiscovery(): Promise<DiscoveredBBS[]> {
   ) {
     malformed("Discovery service");
   }
-  const repos = data.repos;
-  if (!repos.length) return [];
+  const dids = [...new Set(data.repos.map((repo) => repo.did))];
+  const results = await allSettledBounded(
+    dids,
+    async (did): Promise<DiscoveredBBS> => {
+      const siteRecord = await getRecordByUri(
+        makeAtUri(did as Did, SITE, "self"),
+      );
+      if (!isSiteRecord(siteRecord)) malformed("Discovered site record");
+      const identity = await resolveIdentity(did);
+      return {
+        did,
+        handle: identity.handle,
+        name: siteRecord.value.name || identity.handle,
+        description: siteRecord.value.description,
+      };
+    },
+  );
+  reportPartialFailures("Discovery lookup", results);
+  const isPartial = results.some(
+    (result) => result.status === "rejected" && !isNotFound(result.reason),
+  );
+  const items = results.flatMap((result) =>
+    result.status === "fulfilled" ? [result.value] : [],
+  );
 
-  const dids = [...new Set(repos.map((repo) => repo.did))];
-  const [identities, siteRecords] = await Promise.all([
-    resolveIdentitiesBatch(dids),
-    getRecordsByUri(
-      dids.map((did) => makeAtUri(did as Did, SITE, "self")),
-      { failureMode: "best-effort" },
-    ),
-  ]);
-
-  const sites = new Map<string, SiteRecord>();
-  for (const siteRecord of siteRecords) {
-    if (!isSiteRecord(siteRecord)) malformed("Discovered site record");
-    sites.set(parseAtUri(siteRecord.uri).did, siteRecord);
-  }
-
-  const items: DiscoveredBBS[] = [];
-  for (const repoDid of dids) {
-    const identity = identities[repoDid];
-    const siteRecord = sites.get(repoDid);
-    if (!identity || !siteRecord) continue;
-    items.push({
-      did: repoDid,
-      handle: identity.handle,
-      name: siteRecord.value.name || identity.handle,
-      description: siteRecord.value.description,
-    });
-  }
-
+  if (isPartial && !items.length)
+    throw new Error("Could not load community records.");
   const avatars = await getAvatars(items.map((item) => item.did));
   for (const item of items) {
     item.avatar = avatars[item.did];
   }
 
-  return items;
+  return { items, isPartial };
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Phone, Copy, Check } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { usePageTitle } from "../../../app/browser/usePageTitle";
@@ -10,19 +10,22 @@ import CommunityPicker from "../../community/components/CommunityPicker";
 import { bbsToSuggestion } from "../../community/data/suggestions";
 import CommunityDirectory from "../../community/components/CommunityDirectory";
 
+import QueryState from "../../../ui/QueryState";
+
 export default function LoggedOutHomePage() {
-  const { data: discovered } = useQuery(discoveryQuery());
+  const discovery = useQuery(discoveryQuery());
+  const discovered = discovery.data?.items;
   const dids = discovered?.map((bbs) => bbs.did) ?? [];
-  const { data: pinCounts } = useQuery(pinCountsQuery(dids));
+  const pinCounts = useQuery(pinCountsQuery(dids));
   const suggestions = discovered?.map(bbsToSuggestion);
   const rankedByPins =
-    discovered && pinCounts
+    discovered && pinCounts.data
       ? [...discovered].sort(
-          (a, b) => (pinCounts[b.did] ?? 0) - (pinCounts[a.did] ?? 0),
+          (a, b) =>
+            (pinCounts.data?.[b.did] ?? 0) - (pinCounts.data?.[a.did] ?? 0),
         )
       : discovered;
   const [tab, setTab] = useState<"brew" | "uv" | "telnet">("brew");
-  const [copied, setCopied] = useState(false);
   usePageTitle("atbbs");
 
   const installCommands: Record<string, string> = {
@@ -30,12 +33,6 @@ export default function LoggedOutHomePage() {
     uv: "uv tool install atbbs\natbbs",
     telnet: "telnet tel.atbbs.xyz",
   };
-
-  function handleCopy() {
-    navigator.clipboard.writeText(installCommands[tab]);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  }
 
   const activeTab = "py-2 border-b-2 text-neutral-200 border-neutral-200";
   const inactiveTab =
@@ -79,9 +76,20 @@ export default function LoggedOutHomePage() {
         <div className="mb-6">
           <CommunityPicker discovered={discovered} suggestions={suggestions} />
         </div>
-        {rankedByPins && (
-          <CommunityDirectory discovered={rankedByPins} limit={3} />
-        )}
+        <QueryState query={discovery} label="the community directory">
+          {discovery.data?.isPartial && (
+            <p role="status">Some communities could not be loaded.</p>
+          )}
+          {pinCounts.isError && (
+            <QueryState query={pinCounts} label="community rankings" />
+          )}
+          {rankedByPins && (
+            <CommunityDirectory discovered={rankedByPins} limit={3} />
+          )}
+          {discovered?.length === 0 && !discovery.data?.isPartial && (
+            <p>No communities found.</p>
+          )}
+        </QueryState>
       </div>
 
       <div className="border-t border-neutral-800 py-4">
@@ -90,6 +98,8 @@ export default function LoggedOutHomePage() {
           {(["brew", "uv", "telnet"] as const).map((installer) => (
             <button
               key={installer}
+              type="button"
+              aria-pressed={tab === installer}
               onClick={() => setTab(installer)}
               className={tab === installer ? activeTab : inactiveTab}
             >
@@ -107,15 +117,52 @@ export default function LoggedOutHomePage() {
               </span>
             ))}
           </pre>
-          <button
-            onClick={handleCopy}
-            className="absolute top-2.5 right-2.5 text-neutral-500 hover:text-neutral-300"
-            aria-label="Copy to clipboard"
-          >
-            {copied ? <Check size={14} /> : <Copy size={14} />}
-          </button>
+          <CopyCommandButton key={tab} command={installCommands[tab]} />
         </div>
       </div>
     </div>
+  );
+}
+
+function CopyCommandButton({ command }: { command: string }) {
+  const [status, setStatus] = useState<"idle" | "copying" | "copied" | "error">(
+    "idle",
+  );
+
+  useEffect(() => {
+    if (status !== "copied") return;
+    const timer = setTimeout(() => setStatus("idle"), 1500);
+    return () => clearTimeout(timer);
+  }, [status]);
+
+  async function handleCopy() {
+    setStatus("copying");
+    try {
+      await navigator.clipboard.writeText(command);
+      setStatus("copied");
+    } catch {
+      setStatus("error");
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        disabled={status === "copying"}
+        onClick={() => void handleCopy()}
+        className="absolute top-2.5 right-2.5 text-neutral-500 hover:text-neutral-300"
+        aria-label={
+          status === "copied" ? "Copied to clipboard" : "Copy to clipboard"
+        }
+      >
+        {status === "copied" ? <Check size={14} /> : <Copy size={14} />}
+      </button>
+      {status === "error" && (
+        <p role="alert">
+          Could not copy the command. Select and copy it manually.
+        </p>
+      )}
+    </>
   );
 }
