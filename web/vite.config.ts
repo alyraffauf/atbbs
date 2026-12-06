@@ -109,6 +109,7 @@ export default defineConfig(({ command }) => {
     server: {
       host: SERVER_HOST,
       port: SERVER_PORT,
+      strictPort: true,
       // Allow importing ../atbbs/shared.json (shared with the Python TUI).
       fs: { allow: [".."] },
     },

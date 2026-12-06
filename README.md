@@ -62,20 +62,27 @@ cd atbbs
 PUBLIC_URL=https://your-domain.com docker compose up -d
 ```
 
+Serve the public origin over HTTPS and forward traffic to the container. See the
+[web deployment guide](web/README.md#production).
+
 ### From source
 
-Requires [Node.js](https://nodejs.org/) and [just](https://just.systems/).
+Use [Node.js 26](https://nodejs.org/) to match the Docker build. The commands
+below also use [just](https://just.systems/) and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 git clone https://github.com/alyraffauf/atbbs.git
 cd atbbs
-cd web && npm install && cd ..
+npm ci
 uv sync
 just dev     # run dev server with hot reload
 just fmt     # format code
-just build   # build for static deploy (set PUBLIC_URL)
+PUBLIC_URL=https://your-domain.com just build
 just docker  # build docker image
 ```
+
+Run `npm test` for the JavaScript workspace suites or
+`npm test --workspace atbbs-web` for the WebUI suite. Run `just test` for Python.
 
 ## Architecture
 
@@ -99,7 +106,7 @@ The web app and TUI query existing network infrastructure:
 - macOS: `~/Library/Application Support/atbbs/`
 - Windows: `%APPDATA%/atbbs/`
 
-**Docker web app only:** Set `PUBLIC_URL` to your domain. OAuth callbacks require it. The web app does not use `atbbs.db` or the TUI data directory.
+For Docker and static builds via `just build`, set `PUBLIC_URL` to the bare HTTPS origin for OAuth. The web app does not use `atbbs.db` or the TUI data directory.
 
 ## License
 
