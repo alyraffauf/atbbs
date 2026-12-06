@@ -19,18 +19,12 @@ export function pageForReply(
   return index >= 0 ? Math.floor(index / REPLIES_PER_PAGE) + 1 : null;
 }
 
-export function rkeyFromHash(): string | null {
-  const hash = window.location.hash;
+export function rkeyFromHash(hash: string): string | null {
   return hash.startsWith("#reply-") ? hash.slice(7) : null;
 }
 
-export function pageForRkey(
-  refs: ReplyRef[],
-  rkey: string | null,
-): number | null {
-  if (!rkey) return null;
-  const index = refs.findIndex((ref) => ref.rkey === rkey);
-  return index >= 0 ? Math.floor(index / REPLIES_PER_PAGE) + 1 : null;
+export function replyElementId(uri: string): string {
+  return `reply-${encodeURIComponent(uri)}`;
 }
 
 export function clampPage(page: number, totalRefs: number): number {

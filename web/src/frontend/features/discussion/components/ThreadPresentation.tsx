@@ -11,6 +11,7 @@ import ThreadReplyList from "./ThreadReplyList";
 interface ThreadPresentationProps {
   thread: Thread;
   replies: Reply[];
+  hasReplyRefs: boolean;
   parentReplies: Record<string, Reply>;
   moderation: ModerationState;
   moderationIsStale: boolean;
@@ -21,7 +22,7 @@ interface ThreadPresentationProps {
   truncated: boolean;
   onPageChange: (page: number) => void;
   onReplyTo: (reply: Reply) => void;
-  onParentClick: (uri: string, rkey: string) => void;
+  onParentClick: (uri: string) => void;
   onDeleteThread: () => void;
   onDeleteReply: (reply: Reply) => void;
   onBan: (did: string) => void;
@@ -35,6 +36,7 @@ export default function ThreadPresentation(props: ThreadPresentationProps) {
   const {
     thread,
     replies,
+    hasReplyRefs,
     parentReplies,
     moderation,
     moderationIsStale,
@@ -91,6 +93,7 @@ export default function ThreadPresentation(props: ThreadPresentationProps) {
 
       {totalPages > 1 && (
         <ReplyPagination
+          label="Reply pages above replies"
           current={page}
           total={totalPages}
           onGo={onPageChange}
@@ -98,12 +101,13 @@ export default function ThreadPresentation(props: ThreadPresentationProps) {
       )}
       {truncated && (
         <p className="text-xs text-neutral-500 mt-2">
-          Showing the latest 2,000 replies.
+          More replies are available than this thread view can load.
         </p>
       )}
       <div className="space-y-2 mt-4">
         <ThreadReplyList
           replies={replies}
+          hasReplyRefs={hasReplyRefs}
           parentReplies={parentReplies}
           moderation={moderation}
           userDid={userDid}
@@ -120,6 +124,7 @@ export default function ThreadPresentation(props: ThreadPresentationProps) {
       {totalPages > 1 && (
         <div className="mt-6">
           <ReplyPagination
+            label="Reply pages below replies"
             current={page}
             total={totalPages}
             onGo={onPageChange}

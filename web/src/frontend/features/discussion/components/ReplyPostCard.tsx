@@ -1,7 +1,7 @@
 import { truncate } from "@atbbs/core/support";
 import ModerationBadge from "./ModerationBadge";
 import PostActions, { type PostAction } from "./PostActions";
-import PostBody from "./PostBody";
+import { replyElementId } from "../pagination";
 import PostContent from "./PostContent";
 import PostMeta from "./PostMeta";
 import type { Reply } from "@atbbs/core/discussion";
@@ -56,7 +56,7 @@ export default function ReplyPostCard({
 
   return (
     <div
-      id={`reply-${reply.rkey}`}
+      id={replyElementId(reply.uri)}
       className={`reply-card border rounded p-4 ${
         isModerated
           ? "border-neutral-800 bg-neutral-900/30 opacity-60"
@@ -70,14 +70,16 @@ export default function ReplyPostCard({
 
       <ModerationBadge isHidden={!!hideRkey} isBannedAuthor={!!banRkey} />
 
-      {parentPost && (
+      {parentPost && onParentClick && (
         <button
           type="button"
           onClick={onParentClick}
           className="block w-full text-left border-l-2 border-neutral-700 pl-3 mb-3 py-1 text-sm text-neutral-400 hover:border-neutral-500 cursor-pointer"
         >
           <span className="text-neutral-400">{parentPost.handle}:</span>{" "}
-          <PostBody>{truncate(parentPost.body, 200)}</PostBody>
+          <span className="wrap-break-word">
+            {truncate(parentPost.body, 200)}
+          </span>
         </button>
       )}
 

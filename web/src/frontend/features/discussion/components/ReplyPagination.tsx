@@ -3,6 +3,7 @@
 const WINDOW = 2;
 
 interface ReplyPaginationProps {
+  label: string;
   current: number;
   total: number;
   onGo: (page: number) => void;
@@ -48,17 +49,22 @@ function buildSlots(current: number, total: number): Slot[] {
 }
 
 export default function ReplyPagination({
+  label,
   current,
   total,
   onGo,
 }: ReplyPaginationProps) {
   const slots = buildSlots(current, total);
   return (
-    <div className="flex items-center justify-center gap-2 text-sm w-full">
+    <nav
+      aria-label={label}
+      className="flex flex-wrap items-center justify-center gap-2 text-sm w-full"
+    >
       {slots.map((slot) => {
         if (slot.active)
           return (
             <span
+              aria-current="page"
               key={slot.key}
               className="text-neutral-200 bg-neutral-800 rounded px-3 py-1"
             >
@@ -68,6 +74,14 @@ export default function ReplyPagination({
         if (slot.page !== null)
           return (
             <button
+              type="button"
+              aria-label={
+                slot.key === "prev"
+                  ? "Previous page"
+                  : slot.key === "next"
+                    ? "Next page"
+                    : undefined
+              }
               key={slot.key}
               onClick={() => onGo(slot.page!)}
               className="text-neutral-400 hover:text-neutral-300 hover:bg-neutral-800 rounded px-3 py-1"
@@ -81,6 +95,6 @@ export default function ReplyPagination({
           </span>
         );
       })}
-    </div>
+    </nav>
   );
 }

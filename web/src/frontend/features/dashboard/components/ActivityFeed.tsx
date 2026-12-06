@@ -23,8 +23,7 @@ export default function ActivityFeed({ items }: ActivityFeedProps) {
     <div>
       {items.slice(0, shown).map((item) => {
         const thread = parseAtUri(item.threadUri);
-        const reply = parseAtUri(item.replyUri);
-        const url = `${threadUrl(item.bbsHandle, thread.did, thread.rkey)}#reply-${reply.rkey}`;
+        const url = `${threadUrl(item.bbsHandle, thread.did, thread.rkey)}?reply=${encodeURIComponent(item.replyUri)}`;
         return (
           <div
             key={item.replyUri}

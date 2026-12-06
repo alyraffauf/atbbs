@@ -7,12 +7,13 @@ import ReplyPostCard from "./ReplyPostCard";
 
 interface ThreadReplyListProps {
   replies: Reply[];
+  hasReplyRefs: boolean;
   parentReplies: Record<string, Reply>;
   moderation: ModerationState;
   userDid?: string;
   sysopDid: string;
   onReplyTo: (reply: Reply) => void;
-  onParentClick: (uri: string, rkey: string) => void;
+  onParentClick: (uri: string) => void;
   onDelete: (reply: Reply) => void;
   onBan: (did: string) => void;
   onUnban: (rkey: string) => void;
@@ -22,6 +23,7 @@ interface ThreadReplyListProps {
 
 export default function ThreadReplyList({
   replies,
+  hasReplyRefs,
   parentReplies,
   moderation,
   userDid,
@@ -39,13 +41,16 @@ export default function ThreadReplyList({
       getPostModeration(moderation, reply, userDid, sysopDid).isVisible,
   );
 
-  if (!visibleReplies.length && !userDid) {
-    return <p className="text-neutral-400">No replies yet.</p>;
+  if (!visibleReplies.length) {
+    return (
+      <p className="text-neutral-400">
+        {hasReplyRefs ? "No visible replies on this page." : "No replies yet."}
+      </p>
+    );
   }
 
   return visibleReplies.map((reply) => {
     const parentUri = reply.parent;
-    const parentRkey = reply.parentRkey;
     const parentReply = parentUri ? parentReplies[parentUri] : null;
     const replyModeration = getPostModeration(
       moderation,
@@ -66,11 +71,7 @@ export default function ThreadReplyList({
         banRkey={replyModeration.banRkey}
         hideRkey={replyModeration.hideRkey}
         onReplyTo={() => onReplyTo(reply)}
-        onParentClick={
-          parentUri && parentRkey
-            ? () => onParentClick(parentUri, parentRkey)
-            : undefined
-        }
+        onParentClick={parentUri ? () => onParentClick(parentUri) : undefined}
         onDelete={() => onDelete(reply)}
         onBan={() => onBan(reply.did)}
         onUnban={onUnban}

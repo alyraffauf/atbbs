@@ -1,7 +1,12 @@
 import { PenLine } from "lucide-react";
 import { useLoaderData } from "react-router-dom";
 import { useEffect, useRef } from "react";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  skipToken,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useAuth } from "../../auth/auth";
 import { usePageTitle } from "../../../app/browser/usePageTitle";
 import { relativeDate } from "../../../ui/dates";
@@ -14,6 +19,8 @@ import ThreadListItem, { ThreadListHeader } from "../components/ThreadListItem";
 import PostComposer from "../components/PostComposer";
 import ListSkeleton from "../../../app/layout/ListSkeleton";
 import type { BoardLoaderData } from "../../../app/router/loaders/content";
+import { pendingBoardThreadsKey } from "../cache";
+import type { ThreadSummary } from "@atbbs/core/discussion";
 import { useBoardPosting } from "../useBoardPosting";
 
 export default function BoardPage() {
@@ -61,20 +68,36 @@ export default function BoardPage() {
       .then(() => refetch());
   }, [moderation, client, did, slug, audience, viewerDid, refetch]);
 
+  const pendingKey = pendingBoardThreadsKey(did, slug, viewerDid);
+  const { data: pendingThreads = [] } = useQuery<ThreadSummary[]>({
+    queryKey: pendingKey,
+    queryFn: skipToken,
+  });
+  const indexedThreads =
+    threadPages?.pages.flatMap((page) => page.threads) ?? [];
+  useEffect(() => {
+    if (!threadPages) return;
+    const indexedUris = new Set(
+      threadPages.pages.flatMap((page) =>
+        page.threads.map((thread) => thread.uri),
+      ),
+    );
+    client.setQueryData<ThreadSummary[]>(
+      pendingBoardThreadsKey(did, slug, viewerDid),
+      (current) => current?.filter((thread) => !indexedUris.has(thread.uri)),
+    );
+  }, [client, did, slug, viewerDid, threadPages]);
+
+  const indexedUris = new Set(indexedThreads.map((thread) => thread.uri));
   const seen = new Set<string>();
-  const threads =
-    threadPages?.pages.flatMap((page) =>
-      page.threads.filter((thread) => {
-        if (seen.has(thread.uri)) return false;
-        seen.add(thread.uri);
-        return getPostModeration(
-          moderation,
-          thread,
-          viewerDid,
-          bbs.identity.did,
-        ).isVisible;
-      }),
-    ) ?? [];
+  const threads = [
+    ...pendingThreads.filter((thread) => !indexedUris.has(thread.uri)),
+    ...indexedThreads,
+  ].filter((thread) => {
+    if (seen.has(thread.uri)) return false;
+    seen.add(thread.uri);
+    return getPostModeration(moderation, thread, viewerDid, did).isVisible;
+  });
 
   usePageTitle(`${board.name} — ${bbs.site.name}`);
 
@@ -112,12 +135,12 @@ export default function BoardPage() {
             data.
           </p>
         )}
-        {!threadPages && isError ? (
+        {!threadPages && !threads.length && isError ? (
           <p role="alert">
             Could not load threads.{" "}
             <button onClick={() => void refetch()}>Retry</button>
           </p>
-        ) : !threadPages ? (
+        ) : !threadPages && !threads.length ? (
           <ListSkeleton />
         ) : threads.length ? (
           <>

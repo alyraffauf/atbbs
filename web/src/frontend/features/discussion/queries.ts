@@ -14,6 +14,9 @@ import {
 } from "@atbbs/core/discussion";
 import type { ModerationState } from "@atbbs/core/moderation";
 
+import { mergeConfirmedReplyRefs } from "./cache";
+import { refToUri } from "./pagination";
+
 export interface DiscussionReadContext {
   moderation: ModerationState;
   audience: "public" | "sysop";
@@ -92,7 +95,12 @@ export const threadRefsQuery = (
 ) =>
   queryOptions({
     queryKey: ["thread-refs", threadUri, audience] as const,
-    queryFn: ({ signal }) => fetchThreadRefs(threadUri, { signal }),
+    queryFn: async ({ signal, client }) => {
+      const result = await fetchThreadRefs(threadUri, { signal });
+      return signal.aborted
+        ? result
+        : mergeConfirmedReplyRefs(client, threadUri, result);
+    },
   });
 
 export const threadRootQuery = (
@@ -130,7 +138,7 @@ export const threadPageQuery = (
       "thread-page",
       threadUri,
       page,
-      pageRefs.map((ref) => ref.rkey).join("/"),
+      [...new Set(pageRefs.map(refToUri))],
       readContext.audience,
       readContext.viewerDid,
       readContext.moderation,

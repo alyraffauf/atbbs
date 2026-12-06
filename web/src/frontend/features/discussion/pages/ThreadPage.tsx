@@ -70,6 +70,7 @@ function ThreadContent({
     page,
     setPage,
     totalPages,
+    hasReplyRefs,
     replies,
     parentReplies,
     truncated,
@@ -88,8 +89,7 @@ function ThreadContent({
     bbs,
     thread,
     handle,
-    page,
-    setPage,
+    scrollToReply,
     readContext,
     onReplyCreated: () => setReplyingTo(null),
   });
@@ -132,6 +132,7 @@ function ThreadContent({
       <ThreadPresentation
         thread={thread}
         replies={replies}
+        hasReplyRefs={hasReplyRefs}
         parentReplies={parentReplies}
         moderation={moderation}
         moderationIsStale={moderationIsStale}

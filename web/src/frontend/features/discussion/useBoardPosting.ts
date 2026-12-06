@@ -1,5 +1,7 @@
 import {
   useMutation,
+  useQueryClient,
+  type QueryClient,
   type InfiniteData,
   type QueryKey,
 } from "@tanstack/react-query";
@@ -9,33 +11,39 @@ import type { Board, Community } from "@atbbs/core/community";
 import type { ThreadSummary, ThreadPageResult } from "@atbbs/core/discussion";
 import { myThreadsQuery } from "../../features/dashboard/queries";
 import { boardThreadsInfiniteQuery } from "../../features/discussion/queries";
-import { queryClient } from "../../app/queryClient";
+import { pendingBoardThreadsKey } from "./cache";
 import { threadUrl } from "../../app/router/urls";
 import { pendingAttachmentsFromFiles } from "../../features/discussion/browser/pendingAttachment";
 import { alertOnError } from "../../app/browser/alerts";
 import type { SubmittedPostDraft } from "./components/PostComposer";
 import type { DiscussionReadContext } from "./queries";
 
-export async function waitForThreadIndexing(
-  boardKey: QueryKey,
+async function waitForThreadIndexing(
+  queryClient: QueryClient,
+  keys: { board: QueryKey; pending: QueryKey },
   threadUri: string,
 ) {
   const delays = [500, 800, 1300, 2100, 3400];
   for (const delay of delays) {
     await new Promise((resolve) => setTimeout(resolve, delay));
     try {
-      await queryClient.refetchQueries({ queryKey: boardKey });
+      await queryClient.refetchQueries({ queryKey: keys.board });
     } catch {
       continue;
     }
-    const data =
-      queryClient.getQueryData<InfiniteData<ThreadPageResult>>(boardKey);
+    const data = queryClient.getQueryData<InfiniteData<ThreadPageResult>>(
+      keys.board,
+    );
     if (
       data?.pages.some((page) =>
         page.threads.some((thread) => thread.uri === threadUri),
       )
-    )
+    ) {
+      queryClient.setQueryData<ThreadSummary[]>(keys.pending, (current) =>
+        current?.filter((thread) => thread.uri !== threadUri),
+      );
       return;
+    }
   }
 }
 
@@ -46,6 +54,7 @@ export function useBoardPosting(
   readContext: DiscussionReadContext,
 ) {
   const { user, writer } = useAuth();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
 
   return useMutation({
@@ -80,21 +89,20 @@ export function useBoardPosting(
         board.slug,
         readContext,
       ).queryKey;
-      queryClient.setQueryData<InfiniteData<ThreadPageResult>>(
-        boardKey,
-        (previous) => {
-          if (!previous?.pages.length) return previous;
-          const [firstPage, ...remainingPages] = previous.pages;
-          return {
-            ...previous,
-            pages: [
-              { ...firstPage, threads: [newThread, ...firstPage.threads] },
-              ...remainingPages,
-            ],
-          };
-        },
+      const pendingKey = pendingBoardThreadsKey(
+        bbs.identity.did,
+        board.slug,
+        user.did,
       );
-      void waitForThreadIndexing(boardKey, record.uri);
+      queryClient.setQueryData<ThreadSummary[]>(pendingKey, (current = []) => [
+        newThread,
+        ...current.filter((thread) => thread.uri !== newThread.uri),
+      ]);
+      void waitForThreadIndexing(
+        queryClient,
+        { board: boardKey, pending: pendingKey },
+        record.uri,
+      );
       void queryClient.invalidateQueries(myThreadsQuery(user.pdsUrl, user.did));
       navigate(threadUrl(handle, did, rkey));
     },

@@ -1,71 +1,77 @@
-/** Thread-page data fetcher: refs from Constellation, hydrated page replies,
- *  plus pagination + scroll-to-reply helpers. Optimistic mutations are in
- *  Thread.tsx and update the same query caches via setQueryData. */
-
-import { useSearchParams } from "react-router-dom";
+import { useDeferredValue, useEffect, useRef } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
   threadPageQuery,
   threadRefsQuery,
-} from "../../features/discussion/queries";
+  type DiscussionReadContext,
+} from "./queries";
 import {
   clampPage,
   parsePageParam,
-  pageForRkey,
   pageForReply,
+  refToUri,
+  replyElementId,
   rkeyFromHash,
-} from "../../features/discussion/pagination";
+} from "./pagination";
 import { REPLIES_PER_PAGE } from "@atbbs/core/discussion";
-import type { DiscussionReadContext } from "./queries";
 
 export function useThreadReplies(
   threadUri: string,
   readContext: DiscussionReadContext,
 ) {
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const scrolledLocation = useRef<string | null>(null);
 
   const { data: refsResult } = useSuspenseQuery(
     threadRefsQuery(threadUri, readContext.audience),
   );
-  const refs = refsResult.items;
+  const refs = useDeferredValue(refsResult.items);
   const totalPages = Math.max(1, Math.ceil(refs.length / REPLIES_PER_PAGE));
-
-  // --- Page derived from URL, clamped to the available range ---
-
-  const requestedPage = parsePageParam(params.get("page"));
   const replyParam = params.get("reply");
-  const hashRkey = rkeyFromHash();
-  const initialPage =
-    pageForRkey(refs, hashRkey) ??
-    pageForReply(refs, replyParam) ??
-    requestedPage;
-  const page = clampPage(initialPage, refs.length);
+  const legacyRkey = rkeyFromHash(location.hash);
+  const legacyRef = refs.find((ref) => ref.rkey === legacyRkey);
+  const target = replyParam ?? (legacyRef ? refToUri(legacyRef) : null);
+  const page = clampPage(
+    pageForReply(refs, target) ?? parsePageParam(params.get("page")),
+    refs.length,
+  );
 
   const pageStart = (page - 1) * REPLIES_PER_PAGE;
   const pageRefs = refs.slice(pageStart, pageStart + REPLIES_PER_PAGE);
-
   const { data: pageData } = useSuspenseQuery(
     threadPageQuery(threadUri, page, pageRefs, readContext),
   );
-  const { replies, parentReplies } = pageData;
 
-  // --- Navigation helpers ---
-
-  function setPage(next: number) {
-    const clamped = clampPage(next, refs.length);
-    setParams((prev) => writePageParam(prev, clamped));
-  }
-
-  function scrollToReply(uri: string, rkey: string) {
-    const onScreen = document.getElementById(`reply-${rkey}`);
-    if (onScreen) {
-      onScreen.scrollIntoView({ behavior: "smooth" });
+  useEffect(() => {
+    if (!target) {
+      scrolledLocation.current = null;
       return;
     }
-    const targetPage = pageForRkey(refs, rkey);
+    if (scrolledLocation.current === location.key) return;
+    const card = document.getElementById(replyElementId(target));
+    if (!card) return;
+    scrolledLocation.current = location.key;
+    card.scrollIntoView({ behavior: "smooth" });
+    if (replyParam) {
+      setParams((previous) => writePageParam(previous, page), {
+        replace: true,
+      });
+    }
+  }, [target, location.key, pageData, page, replyParam, setParams]);
+
+  function setPage(next: number) {
+    setParams((previous) =>
+      writePageParam(previous, clampPage(next, refs.length)),
+    );
+  }
+
+  function scrollToReply(uri: string, currentRefs = refs) {
+    const targetPage = pageForReply(currentRefs, uri);
     if (targetPage === null) return;
-    setParams((prev) => {
-      const next = writePageParam(prev, targetPage);
+    setParams((previous) => {
+      const next = writePageParam(previous, targetPage);
       next.set("reply", uri);
       return next;
     });
@@ -75,16 +81,15 @@ export function useThreadReplies(
     page,
     setPage,
     totalPages,
-    refs,
-    replies,
-    parentReplies,
+    hasReplyRefs: refs.length > 0,
+    ...pageData,
     truncated: refsResult.truncated,
     scrollToReply,
   };
 }
 
-function writePageParam(prev: URLSearchParams, page: number) {
-  const next = new URLSearchParams(prev);
+function writePageParam(previous: URLSearchParams, page: number) {
+  const next = new URLSearchParams(previous);
   if (page === 1) next.delete("page");
   else next.set("page", String(page));
   next.delete("reply");

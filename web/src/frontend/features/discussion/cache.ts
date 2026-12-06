@@ -1,106 +1,115 @@
-import { queryClient } from "../../app/queryClient";
-import {
-  threadPageQuery,
-  threadRefsQuery,
-  type DiscussionReadContext,
-} from "./queries";
-import {
-  REPLIES_PER_PAGE,
-  type Reply,
-  type ReplyPage,
-  type ReplyRef,
-  type ReplyRefsResult,
+import type { InfiniteData, QueryClient } from "@tanstack/react-query";
+import type {
+  ReplyRef,
+  ReplyRefsResult,
+  ThreadPageResult,
 } from "@atbbs/core/discussion";
 import { refToUri } from "./pagination";
 
-export async function cancelRefsRefetch(
-  threadUri: string,
-  readContext: DiscussionReadContext,
-) {
-  await queryClient.cancelQueries({
-    queryKey: threadRefsQuery(threadUri, readContext.audience).queryKey,
-  });
+export const pendingReplyRefsKey = (threadUri: string) =>
+  ["pending-reply-refs", threadUri] as const;
+
+const MAX_REPLY_REFS = 2_000;
+
+function mergeReplyRefs(
+  result: ReplyRefsResult,
+  pending: ReplyRef[],
+): ReplyRefsResult {
+  const byUri = new Map(
+    [...result.items, ...pending].map((ref) => [refToUri(ref), ref]),
+  );
+  const items = [...byUri.values()];
+  return {
+    ...result,
+    items: items.slice(-MAX_REPLY_REFS),
+    truncated: result.truncated || items.length > MAX_REPLY_REFS,
+  };
 }
 
-export function getRefs(
+export function mergeConfirmedReplyRefs(
+  client: QueryClient,
   threadUri: string,
-  readContext: DiscussionReadContext,
-): ReplyRef[] {
-  const key = threadRefsQuery(threadUri, readContext.audience).queryKey;
-  return queryClient.getQueryData<ReplyRefsResult>(key)?.items ?? [];
+  result: ReplyRefsResult,
+): ReplyRefsResult {
+  const key = pendingReplyRefsKey(threadUri);
+  const indexed = new Set(result.items.map(refToUri));
+  const pending = client.getQueryData<ReplyRef[]>(key) ?? [];
+  const outstanding = pending.filter((ref) => !indexed.has(refToUri(ref)));
+  if (outstanding.length !== pending.length)
+    client.setQueryData(key, outstanding);
+  return mergeReplyRefs(result, outstanding);
 }
 
-export function setRefs(
+export function appendConfirmedReplyRef(
+  client: QueryClient,
   threadUri: string,
-  refs: ReplyRef[],
-  readContext: DiscussionReadContext,
+  ref: ReplyRef,
 ) {
-  queryClient.setQueryData<ReplyRefsResult>(
-    threadRefsQuery(threadUri, readContext.audience).queryKey,
-    (current) => ({
-      items: refs,
-      truncated: current?.truncated ?? false,
-      nextCursor: current?.nextCursor ?? null,
-    }),
+  const key = pendingReplyRefsKey(threadUri);
+  client.setQueryData<ReplyRef[]>(key, (current = []) =>
+    [...current.filter((item) => refToUri(item) !== refToUri(ref)), ref].slice(
+      -MAX_REPLY_REFS,
+    ),
+  );
+  client.setQueriesData<ReplyRefsResult>(
+    { queryKey: ["thread-refs", threadUri] },
+    (current) => current && mergeReplyRefs(current, [ref]),
   );
 }
 
-function pageSlice(refs: ReplyRef[], page: number): ReplyRef[] {
-  const start = (page - 1) * REPLIES_PER_PAGE;
-  return refs.slice(start, start + REPLIES_PER_PAGE);
-}
-
-// threadPageQuery's key is fingerprinted by rkeys, so the key changes on
-// add/delete — seed the new key from the old one rather than using `prev`.
-export function appendRefAndReply(
-  threadUri: string,
-  newRef: ReplyRef,
-  newReply: Reply,
-  readContext: DiscussionReadContext,
-): ReplyRef[] {
-  const previousRefs = getRefs(threadUri, readContext);
-  const updatedRefs = [...previousRefs, newRef].slice(-2_000);
-
-  const newLastPage = Math.max(
-    1,
-    Math.ceil(updatedRefs.length / REPLIES_PER_PAGE),
-  );
-  const oldPageRefs = pageSlice(previousRefs, newLastPage);
-  const oldKey = threadPageQuery(
-    threadUri,
-    newLastPage,
-    oldPageRefs,
-    readContext,
-  ).queryKey;
-  const oldData = queryClient.getQueryData<ReplyPage>(oldKey);
-
-  setRefs(threadUri, updatedRefs, readContext);
-
-  const pageRefs = pageSlice(updatedRefs, newLastPage);
-  const newKey = threadPageQuery(
-    threadUri,
-    newLastPage,
-    pageRefs,
-    readContext,
-  ).queryKey;
-  queryClient.setQueryData<ReplyPage>(newKey, {
-    replies: [...(oldData?.replies ?? []), newReply],
-    parentReplies: oldData?.parentReplies ?? {},
-  });
-
-  return updatedRefs;
-}
-
-export function removeRefAndReply(
+export function removeConfirmedReply(
+  client: QueryClient,
   threadUri: string,
   replyUri: string,
-  readContext: DiscussionReadContext,
 ) {
-  const previousRefs = getRefs(threadUri, readContext);
-  const updatedRefs = previousRefs.filter((ref) => refToUri(ref) !== replyUri);
-  setRefs(threadUri, updatedRefs, readContext);
-  queryClient.removeQueries({
-    queryKey: ["thread-page", threadUri],
-  });
-  void queryClient.invalidateQueries({ queryKey: ["thread-page", threadUri] });
+  const keep = (ref: ReplyRef) => refToUri(ref) !== replyUri;
+  client.setQueryData<ReplyRef[]>(pendingReplyRefsKey(threadUri), (current) =>
+    current?.filter(keep),
+  );
+  client.setQueriesData<ReplyRefsResult>(
+    { queryKey: ["thread-refs", threadUri] },
+    (current) => current && { ...current, items: current.items.filter(keep) },
+  );
+  void client.invalidateQueries({ queryKey: ["thread-page", threadUri] });
+}
+
+export const pendingBoardThreadsKey = (
+  bbsDid: string,
+  slug: string,
+  viewerDid?: string,
+) => ["pending-board-threads", bbsDid, slug, viewerDid] as const;
+
+export async function removeDeletedThread(
+  client: QueryClient,
+  thread: { uri: string; did: string; rkey: string },
+  bbsDid: string,
+) {
+  const queries = [
+    ["thread-root", bbsDid, thread.did, thread.rkey],
+    ["thread-refs", thread.uri],
+    ["thread-page", thread.uri],
+    pendingReplyRefsKey(thread.uri),
+  ];
+  const boardQueries = { queryKey: ["board-threads", bbsDid] };
+  await Promise.all([
+    ...queries.map((queryKey) => client.cancelQueries({ queryKey })),
+    client.cancelQueries(boardQueries),
+  ]);
+  for (const queryKey of queries) client.removeQueries({ queryKey });
+
+  client.setQueriesData<InfiniteData<ThreadPageResult>>(
+    boardQueries,
+    (current) =>
+      current && {
+        ...current,
+        pages: current.pages.map((page) => ({
+          ...page,
+          threads: page.threads.filter((item) => item.uri !== thread.uri),
+        })),
+      },
+  );
+  client.setQueriesData<ThreadPageResult["threads"]>(
+    { queryKey: ["pending-board-threads", bbsDid] },
+    (current) => current?.filter((item) => item.uri !== thread.uri),
+  );
 }
