@@ -24,6 +24,7 @@ const actionDetails = {
 
 export default function PostActions({ actions }: PostActionsProps) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -49,11 +50,29 @@ export default function PostActions({ actions }: PostActionsProps) {
   const dangerItem = menuItem + " hover:text-red-400";
 
   return (
-    <div className="relative post-actions" ref={menuRef}>
+    <div
+      className="relative post-actions"
+      ref={menuRef}
+      onKeyDown={(event) => {
+        if (!open || event.key !== "Escape") return;
+        event.stopPropagation();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }}
+      onBlur={(event) => {
+        if (
+          event.relatedTarget &&
+          !event.currentTarget.contains(event.relatedTarget)
+        )
+          setOpen(false);
+      }}
+    >
       <button
+        ref={triggerRef}
         aria-label="Post actions"
+        aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="text-neutral-400 hover:text-neutral-300"
+        className="text-neutral-400 hover:text-neutral-300 focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         <MoreHorizontal size={16} />
       </button>

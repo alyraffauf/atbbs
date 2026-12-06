@@ -44,10 +44,11 @@ samp {
 
 @media (hover: hover) {
   .reply-card .post-actions {
-    visibility: hidden;
+    opacity: 0;
   }
 
-  .reply-card:hover .post-actions {
-    visibility: visible;
+  .reply-card:hover .post-actions,
+  .reply-card:focus-within .post-actions {
+    opacity: 1;
   }
 }
