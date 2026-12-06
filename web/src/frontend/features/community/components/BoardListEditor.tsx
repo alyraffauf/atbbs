@@ -17,7 +17,18 @@ export default function BoardListEditor({
   boards,
   onChange,
 }: BoardListEditorProps) {
-  const nextId = useRef(boards.length);
+  const nextId = useRef(
+    boards.reduce((max, board) => Math.max(max, board.id), -1) + 1,
+  );
+
+  function allocateId() {
+    const id = Math.max(
+      nextId.current,
+      boards.reduce((max, board) => Math.max(max, board.id), -1) + 1,
+    );
+    nextId.current = id + 1;
+    return id;
+  }
 
   function updateBoard(id: number, field: keyof BoardDraft, value: string) {
     onChange(
@@ -97,7 +108,7 @@ export default function BoardListEditor({
           onChange([
             ...boards,
             {
-              id: nextId.current++,
+              id: allocateId(),
               persisted: false,
               slug: "",
               name: "",

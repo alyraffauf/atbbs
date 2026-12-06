@@ -45,9 +45,11 @@ export default function ProfileEditor({
   const submitting = useRef(false);
 
   function updateDraft(field: keyof Draft, value: string) {
-    const next = { ...draft, [field]: value };
-    drafts.set(draftKey, next);
-    setDraft(next);
+    setDraft((current) => {
+      const next = { ...current, [field]: value };
+      drafts.set(draftKey, next);
+      return next;
+    });
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
