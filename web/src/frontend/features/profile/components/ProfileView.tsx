@@ -10,7 +10,7 @@ interface ProfileViewProps {
   handle: string;
   profile: Profile | null;
   isOwner: boolean;
-  onEdit: () => void;
+  onEdit?: () => void;
 }
 
 export default function ProfileView({
@@ -32,7 +32,7 @@ export default function ProfileView({
             <h1 className="text-lg text-neutral-200 mb-1 truncate">
               {profile?.name ?? handle}
             </h1>
-            {isOwner && (
+            {onEdit && (
               <ActionButton onClick={onEdit} icon={Pencil}>
                 edit
               </ActionButton>
@@ -78,9 +78,11 @@ export default function ProfileView({
           </Link>
         </div>
       )}
-      {!profile?.name && !profile?.bio && !profile?.bbsName && !isOwner && (
-        <p className="text-neutral-400 mt-4">No profile yet.</p>
-      )}
+      {!profile?.name &&
+        !profile?.pronouns &&
+        !profile?.bio &&
+        !profile?.bbsName &&
+        !isOwner && <p className="text-neutral-400 mt-4">No profile yet.</p>}
     </>
   );
 }
