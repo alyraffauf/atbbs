@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { formatFullDate, relativeDate } from "../../../ui/dates";
+import Localtime from "../../../ui/Localtime";
 import { profileUrl } from "../../../app/router/urls";
 
 interface PostMetaProps {
@@ -18,12 +18,7 @@ export default function PostMeta({ handle, createdAt }: PostMetaProps) {
         {handle}
       </Link>
       <span className="text-neutral-400">·</span>
-      <time
-        className="text-xs text-neutral-400"
-        title={formatFullDate(createdAt)}
-      >
-        {relativeDate(createdAt)}
-      </time>
+      <Localtime iso={createdAt} />
     </div>
   );
 }

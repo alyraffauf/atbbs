@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Link } from "react-router-dom";
-import { formatFullDate, relativeDate } from "../../../ui/dates";
+import Localtime from "../../../ui/Localtime";
 import { threadUrl } from "../../../app/router/urls";
 import type { OwnedThread } from "@atbbs/core/dashboard";
 
@@ -30,12 +30,7 @@ export default function RecentThreads({ threads }: RecentThreadsProps) {
             <div className="flex items-baseline gap-2">
               <span className="text-neutral-200">{thread.title}</span>
               <span className="text-neutral-400">·</span>
-              <time
-                className="text-xs text-neutral-400"
-                title={formatFullDate(thread.createdAt)}
-              >
-                {relativeDate(thread.createdAt)}
-              </time>
+              <Localtime iso={thread.createdAt} />
             </div>
             <p className="text-xs text-neutral-400 mt-1">
               on {thread.bbsHandle}
