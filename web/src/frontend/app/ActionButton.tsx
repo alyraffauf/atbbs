@@ -28,6 +28,7 @@ export function ActionButton({
 }: ActionButtonProps) {
   return (
     <button
+      type="button"
       onClick={onClick}
       disabled={disabled}
       className={`${actionStyle} disabled:cursor-not-allowed disabled:opacity-50 ${className ?? ""}`}
