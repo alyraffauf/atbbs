@@ -16,9 +16,9 @@ interface ThreadReplyListProps {
   onParentClick: (uri: string) => void;
   onDelete: (reply: Reply) => void;
   onBan: (did: string) => void;
-  onUnban: (rkey: string) => void;
+  onUnban: (did: string) => void;
   onHide: (uri: string) => void;
-  onUnhide: (rkey: string) => void;
+  onUnhide: (uri: string) => void;
 }
 
 export default function ThreadReplyList({
@@ -68,15 +68,15 @@ export default function ThreadReplyList({
         userDid={userDid ?? ""}
         sysopDid={sysopDid}
         parentPost={parentHidden ? undefined : (parentReply ?? undefined)}
-        banRkey={replyModeration.banRkey}
-        hideRkey={replyModeration.hideRkey}
+        isBannedAuthor={!!replyModeration.banRkey}
+        isHidden={!!replyModeration.hideRkey}
         onReplyTo={() => onReplyTo(reply)}
         onParentClick={parentUri ? () => onParentClick(parentUri) : undefined}
         onDelete={() => onDelete(reply)}
         onBan={() => onBan(reply.did)}
-        onUnban={onUnban}
+        onUnban={() => onUnban(reply.did)}
         onHide={() => onHide(reply.uri)}
-        onUnhide={onUnhide}
+        onUnhide={() => onUnhide(reply.uri)}
       />
     );
   });

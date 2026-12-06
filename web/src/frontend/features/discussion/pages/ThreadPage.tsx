@@ -107,24 +107,20 @@ function ThreadContent({
     if (confirm("Ban this user from your community?")) ban.mutate(did);
   }
 
-  function onUnban(rkey: string) {
+  function onUnban(did: string) {
     if (!confirm("Unban this user?")) return;
-    const rkeys = Object.values(moderation.banRkeys).find((items) =>
-      items.includes(rkey),
-    );
-    if (rkeys) unban.mutate(rkeys);
+    const rkeys = moderation.banRkeys[did];
+    if (rkeys && !unban.isPending) unban.mutate(rkeys);
   }
 
   function onHide(uri: string) {
     if (confirm("Hide this post?")) hide.mutate(uri);
   }
 
-  function onUnhide(rkey: string) {
+  function onUnhide(uri: string) {
     if (!confirm("Unhide this post?")) return;
-    const rkeys = Object.values(moderation.hideRkeys).find((items) =>
-      items.includes(rkey),
-    );
-    if (rkeys) unhide.mutate(rkeys);
+    const rkeys = moderation.hideRkeys[uri];
+    if (rkeys && !unhide.isPending) unhide.mutate(rkeys);
   }
 
   return (

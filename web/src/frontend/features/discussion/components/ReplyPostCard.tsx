@@ -1,25 +1,19 @@
 import { truncate } from "@atbbs/core/support";
 import ModerationBadge from "./ModerationBadge";
-import PostActions, { type PostAction } from "./PostActions";
+import PostActions from "./PostActions";
 import { replyElementId } from "../pagination";
+import { buildPostActions, type PostActionControls } from "./postActionRules";
 import PostContent from "./PostContent";
 import PostMeta from "./PostMeta";
 import type { Reply } from "@atbbs/core/discussion";
 
-interface ReplyPostCardProps {
+interface ReplyPostCardProps extends PostActionControls {
   reply: Reply;
   userDid: string;
   sysopDid: string;
   parentPost?: Reply;
-  banRkey?: string | null;
-  hideRkey?: string | null;
   onReplyTo: () => void;
   onParentClick?: () => void;
-  onDelete: () => void;
-  onBan: () => void;
-  onUnban: (rkey: string) => void;
-  onHide: () => void;
-  onUnhide: (rkey: string) => void;
 }
 
 export default function ReplyPostCard({
@@ -27,32 +21,18 @@ export default function ReplyPostCard({
   userDid,
   sysopDid,
   parentPost,
-  banRkey,
-  hideRkey,
   onReplyTo,
   onParentClick,
-  onDelete,
-  onBan,
-  onUnban,
-  onHide,
-  onUnhide,
+  ...controls
 }: ReplyPostCardProps) {
-  const isAuthor = userDid === reply.did;
-  const isSysop = userDid === sysopDid;
-  const isModerated = !!banRkey || !!hideRkey;
-  const actions: PostAction[] = [];
-  if (userDid) actions.push({ kind: "reply", onSelect: onReplyTo });
-  if (isAuthor) actions.push({ kind: "delete", onSelect: onDelete });
-  if (isSysop && !isAuthor && !banRkey) {
-    actions.push({ kind: "ban", onSelect: onBan });
-  }
-  if (isSysop && banRkey) {
-    actions.push({ kind: "unban", onSelect: () => onUnban(banRkey) });
-  }
-  if (isSysop && !hideRkey) actions.push({ kind: "hide", onSelect: onHide });
-  if (isSysop && hideRkey) {
-    actions.push({ kind: "unhide", onSelect: () => onUnhide(hideRkey) });
-  }
+  const { isBannedAuthor, isHidden } = controls;
+  const isModerated = isBannedAuthor || isHidden;
+  const actions = buildPostActions({
+    ...controls,
+    isAuthor: !!userDid && userDid === reply.did,
+    isSysop: !!userDid && userDid === sysopDid,
+  });
+  if (userDid) actions.unshift({ kind: "reply", onSelect: onReplyTo });
 
   return (
     <div
@@ -68,7 +48,7 @@ export default function ReplyPostCard({
         <PostActions actions={actions} />
       </div>
 
-      <ModerationBadge isHidden={!!hideRkey} isBannedAuthor={!!banRkey} />
+      <ModerationBadge isHidden={isHidden} isBannedAuthor={isBannedAuthor} />
 
       {parentPost && onParentClick && (
         <button

@@ -16,6 +16,8 @@ import { isBanRecord, isHideRecord } from "../schema/records";
 import type { XyzAtbbsBan, XyzAtbbsHide } from "../lexicons";
 import { nowIso } from "../support/time";
 
+import { isValidPostUri } from "./validation";
+
 type BanValue = Omit<XyzAtbbsBan.Main, "$type">;
 type HideValue = Omit<XyzAtbbsHide.Main, "$type">;
 
@@ -80,6 +82,7 @@ export async function createHide(
   repo: AuthenticatedRepo,
   uri: string,
 ): Promise<void> {
+  if (!isValidPostUri(uri)) malformed("Hide target");
   const value: HideValue = {
     uri: uri as HideValue["uri"],
     createdAt: nowIso(),

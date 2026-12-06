@@ -2,9 +2,11 @@
 
 import { resolveIdentitiesBatch } from "../identity/service";
 import { getRecordsByUri } from "../support/records";
-import { malformed, parseAtUri, type RequestOptions } from "@atbbs/atproto";
+import { parseAtUri, type RequestOptions } from "@atbbs/atproto";
 import { fetchBBSModeration } from "./state";
 import { isPostRecord } from "../schema/records";
+
+import { isValidPostUri } from "./validation";
 
 export interface HiddenInfo {
   uri: string;
@@ -26,20 +28,21 @@ async function hydrateHiddenPosts(
 ): Promise<HiddenInfo[]> {
   if (uris.length === 0) return [];
 
-  const dids = [...new Set(uris.map((uri) => parseAtUri(uri).did))];
+  const postUris = uris.filter(isValidPostUri);
+  const dids = [...new Set(postUris.map((uri) => parseAtUri(uri).did))];
 
   const [identities, records] = await Promise.all([
     resolveIdentitiesBatch(dids, options),
-    getRecordsByUri(uris, { failureMode: "best-effort", ...options }),
+    getRecordsByUri(postUris, { failureMode: "best-effort", ...options }),
   ]);
 
   const recordsByUri = new Map(records.map((record) => [record.uri, record]));
   return uris.map((uri) => {
+    if (!isValidPostUri(uri)) return { uri, handle: "", title: "", body: uri };
     const did = parseAtUri(uri).did;
     const handle = identities[did]?.handle ?? did;
     const record = recordsByUri.get(uri);
-    if (record) {
-      if (!isPostRecord(record)) malformed("Hidden post record");
+    if (record && isPostRecord(record)) {
       const value = record.value;
       return {
         uri,

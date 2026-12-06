@@ -4,6 +4,15 @@ import { resolveIdentity } from "@atbbs/core/identity";
 import { alertOnError } from "../../app/browser/alerts";
 import { invalidateModerationReads } from "../../features/community/cache";
 
+async function removeModerationRecords(
+  rkeys: string[],
+  remove: (rkey: string) => Promise<void>,
+) {
+  const results = await Promise.allSettled(rkeys.map(remove));
+  const failure = results.find((result) => result.status === "rejected");
+  if (failure) throw failure.reason;
+}
+
 // Shared ban/unban/hide/unhide mutations
 // `ban` accepts either a DID or a handle
 export function useModerationMutations() {
@@ -17,16 +26,16 @@ export function useModerationMutations() {
         : (await resolveIdentity(identifier)).did;
       await writer.banActor(did);
     },
-    onSuccess: () => user && invalidateModerationReads(user.did),
+    onSettled: () => user && invalidateModerationReads(user.did),
     onError: alertOnError("ban"),
   });
 
   const unban = useMutation({
     mutationFn: async (rkeys: string[]) => {
       if (!writer) throw new Error("Not signed in");
-      await Promise.all(rkeys.map((rkey) => writer.unbanActor(rkey)));
+      await removeModerationRecords(rkeys, (rkey) => writer.unbanActor(rkey));
     },
-    onSuccess: () => user && invalidateModerationReads(user.did),
+    onSettled: () => user && invalidateModerationReads(user.did),
     onError: alertOnError("unban"),
   });
 
@@ -35,16 +44,16 @@ export function useModerationMutations() {
       if (!writer) throw new Error("Not signed in");
       await writer.hidePost(uri);
     },
-    onSuccess: () => user && invalidateModerationReads(user.did),
+    onSettled: () => user && invalidateModerationReads(user.did),
     onError: alertOnError("hide"),
   });
 
   const unhide = useMutation({
     mutationFn: async (rkeys: string[]) => {
       if (!writer) throw new Error("Not signed in");
-      await Promise.all(rkeys.map((rkey) => writer.unhidePost(rkey)));
+      await removeModerationRecords(rkeys, (rkey) => writer.unhidePost(rkey));
     },
-    onSuccess: () => user && invalidateModerationReads(user.did),
+    onSettled: () => user && invalidateModerationReads(user.did),
     onError: alertOnError("unhide"),
   });
 

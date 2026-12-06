@@ -26,9 +26,9 @@ interface ThreadPresentationProps {
   onDeleteThread: () => void;
   onDeleteReply: (reply: Reply) => void;
   onBan: (did: string) => void;
-  onUnban: (rkey: string) => void;
+  onUnban: (did: string) => void;
   onHide: (uri: string) => void;
-  onUnhide: (rkey: string) => void;
+  onUnhide: (uri: string) => void;
   children?: ReactNode;
 }
 
@@ -82,13 +82,13 @@ export default function ThreadPresentation(props: ThreadPresentationProps) {
         thread={thread}
         userDid={userDid}
         sysopDid={sysopDid}
-        banRkey={threadModeration.banRkey}
-        hideRkey={threadModeration.hideRkey}
+        isBannedAuthor={!!threadModeration.banRkey}
+        isHidden={!!threadModeration.hideRkey}
         onDelete={onDeleteThread}
         onBan={() => onBan(thread.did)}
-        onUnban={onUnban}
+        onUnban={() => onUnban(thread.did)}
         onHide={() => onHide(thread.uri)}
-        onUnhide={onUnhide}
+        onUnhide={() => onUnhide(thread.uri)}
       />
 
       {totalPages > 1 && (
@@ -101,7 +101,7 @@ export default function ThreadPresentation(props: ThreadPresentationProps) {
       )}
       {truncated && (
         <p className="text-xs text-neutral-500 mt-2">
-          More replies are available than this thread view can load.
+          Some replies may not be shown.
         </p>
       )}
       <div className="space-y-2 mt-4">

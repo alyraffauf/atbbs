@@ -14,7 +14,8 @@ interface ModerationListItemProps {
   href: string;
   title: string;
   actionLabel: string;
-  onAction?: () => void;
+  onAction: () => void;
+  pending: boolean;
 }
 
 function ModerationListItem({
@@ -23,6 +24,7 @@ function ModerationListItem({
   title,
   actionLabel,
   onAction,
+  pending,
 }: ModerationListItemProps) {
   return (
     <div
@@ -38,14 +40,13 @@ function ModerationListItem({
       >
         {label}
       </a>
-      {onAction && (
-        <button
-          onClick={onAction}
-          className="text-xs text-neutral-400 hover:text-red-400 shrink-0"
-        >
-          {actionLabel}
-        </button>
-      )}
+      <button
+        onClick={onAction}
+        disabled={pending}
+        className="text-xs text-neutral-400 hover:text-red-400 shrink-0"
+      >
+        {actionLabel}
+      </button>
     </div>
   );
 }
@@ -65,27 +66,28 @@ export default function ModerationPage() {
 
   function onBan() {
     const id = identifier.trim();
-    if (!id) return;
+    if (!id || ban.isPending) return;
     ban.mutate(id, { onSuccess: () => setIdentifier("") });
   }
 
-  function onUnban(rkeys: string[]) {
+  function onUnban(did: string) {
     if (!confirm("Unban this user?")) return;
-    unban.mutate(rkeys);
+    unban.mutate(banRkeys[did]);
   }
 
   function onHide() {
+    if (hide.isPending) return;
     const uri = hideUri.trim();
     if (!isValidPostUri(uri)) {
-      alert("Enter a valid AT-URI.");
+      alert("Enter the AT-URI of an atbbs post.");
       return;
     }
     hide.mutate(uri, { onSuccess: () => setHideUri("") });
   }
 
-  function onUnhide(rkeys: string[]) {
+  function onUnhide(uri: string) {
     if (!confirm("Unhide this post?")) return;
-    unhide.mutate(rkeys);
+    unhide.mutate(hideRkeys[uri]);
   }
 
   return (
@@ -97,7 +99,7 @@ export default function ModerationPage() {
 
       <div className="space-y-8">
         <div>
-          <label className="block text-neutral-400 mb-3">Banned Users</label>
+          <h2 className="text-neutral-400 mb-3">Banned users</h2>
           <div className="space-y-1 mb-3">
             {Object.keys(banRkeys).map((did) => (
               <ModerationListItem
@@ -106,44 +108,49 @@ export default function ModerationPage() {
                 label={bannedHandles[did] ?? did}
                 href={`https://pdsls.dev/at/${did}`}
                 actionLabel="unban"
-                onAction={
-                  banRkeys[did] ? () => onUnban(banRkeys[did]) : undefined
-                }
+                pending={unban.isPending}
+                onAction={() => onUnban(did)}
               />
             ))}
           </div>
           <div className="flex gap-2">
             <HandleInput
               name="ban-handle"
+              aria-label="Handle or DID to ban"
+              readOnly={ban.isPending}
               value={identifier}
               onChange={setIdentifier}
               className="flex-1"
             />
-            <Button onClick={onBan}>ban</Button>
+            <Button disabled={ban.isPending} onClick={onBan}>
+              ban
+            </Button>
           </div>
         </div>
 
         <div>
-          <label className="block text-neutral-400 mb-3">Hidden Posts</label>
+          <h2 className="text-neutral-400 mb-3">Hidden posts</h2>
           <div className="space-y-1 mb-3">
             {hidden.map((post) => (
               <ModerationListItem
                 key={post.uri}
                 title={post.uri}
-                label={`${post.handle} — ${post.title || post.body}`}
+                label={
+                  post.handle
+                    ? `${post.handle} — ${post.title || post.body}`
+                    : post.uri
+                }
                 href={`https://pdsls.dev/${post.uri}`}
                 actionLabel="unhide"
-                onAction={
-                  hideRkeys[post.uri]
-                    ? () => onUnhide(hideRkeys[post.uri])
-                    : undefined
-                }
+                pending={unhide.isPending}
+                onAction={() => onUnhide(post.uri)}
               />
             ))}
           </div>
           <div className="flex gap-2">
             <input
               name="hide-uri"
+              readOnly={hide.isPending}
               type="text"
               value={hideUri}
               onChange={(e) => setHideUri(e.target.value)}
@@ -151,7 +158,9 @@ export default function ModerationPage() {
               aria-label="Post URI to hide"
               className="flex-1 bg-neutral-900 border border-neutral-800 rounded px-3 py-2 text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-neutral-600"
             />
-            <Button onClick={onHide}>hide</Button>
+            <Button disabled={hide.isPending} onClick={onHide}>
+              hide
+            </Button>
           </div>
         </div>
       </div>
