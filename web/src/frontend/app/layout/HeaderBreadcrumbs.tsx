@@ -15,7 +15,7 @@ export default function HeaderBreadcrumbs() {
             <Link
               key={`crumb-${index}`}
               to={crumb.to}
-              className="text-neutral-400 hover:text-neutral-300"
+              className="text-neutral-400 hover:text-neutral-300 truncate max-w-40"
             >
               {crumb.label}
             </Link>

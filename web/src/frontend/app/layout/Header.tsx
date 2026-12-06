@@ -22,7 +22,7 @@ export default function Header() {
   return (
     <header className="border-b border-neutral-800">
       <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
-        <div className="hidden md:flex items-center gap-2 text-neutral-400 min-w-0 whitespace-nowrap">
+        <div className="hidden md:flex items-center gap-2 text-neutral-400 min-w-0 overflow-hidden whitespace-nowrap">
           <Logo />
           <HeaderBreadcrumbs />
         </div>
@@ -32,7 +32,10 @@ export default function Header() {
         <div className="hidden md:flex items-center gap-3 shrink-0 ml-4">
           {user ? (
             <>
-              <Link to={profileUrl(user.handle)} className={linkStyle}>
+              <Link
+                to={profileUrl(user.handle)}
+                className={`${linkStyle} max-w-48 truncate`}
+              >
                 {user.handle}
               </Link>
               <button type="button" onClick={onLogout} className={linkStyle}>
