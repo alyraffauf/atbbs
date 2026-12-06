@@ -9,7 +9,7 @@ import { prepareAttachmentViews, type AttachmentView } from "./attachments";
 import type { PendingAttachment } from "./attachments";
 import { BOARD } from "../config";
 import type { Did } from "@atcute/lexicons/syntax";
-import { createPost } from "./posts";
+import { createPost, type PostSubmission } from "./posts";
 
 export interface CreateReplyInput {
   communityDid: string;
@@ -18,6 +18,7 @@ export interface CreateReplyInput {
   parent?: string;
   body: string;
   attachments: PendingAttachment[];
+  submission?: PostSubmission;
 }
 
 export function createReply(
@@ -31,6 +32,7 @@ export function createReply(
     root: input.threadUri,
     parent: input.parent,
     attachments: input.attachments,
+    submission: input.submission,
   });
 }
 

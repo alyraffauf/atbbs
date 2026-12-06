@@ -110,6 +110,7 @@ export default function CommunityPage() {
               <Megaphone size={14} /> post news
             </summary>
             <PostComposer
+              key={bbs.identity.did}
               className="mt-4"
               onSave={(draft) => postNews.mutateAsync(draft)}
               title={{

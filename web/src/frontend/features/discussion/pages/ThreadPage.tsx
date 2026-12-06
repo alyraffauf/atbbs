@@ -158,6 +158,7 @@ function ThreadContent({
       >
         {user && (
           <PostComposer
+            key={`${user.did}/${thread.uri}`}
             className="mt-6 border border-neutral-800 rounded p-4"
             onSave={(draft) =>
               createReply.mutateAsync({

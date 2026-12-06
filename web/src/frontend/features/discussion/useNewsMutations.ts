@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import type { PostDraft } from "./components/PostComposer";
+import type { SubmittedPostDraft } from "./components/PostComposer";
 import { alertOnError } from "../../app/browser/alerts";
 import { useAuth } from "../auth/auth";
 import type { NewsPost } from "@atbbs/core/discussion";
@@ -17,13 +17,14 @@ import { pendingAttachmentsFromFiles } from "../../features/discussion/browser/p
 export function usePostNews(bbs: Community, context?: DiscussionReadContext) {
   const { writer } = useAuth();
   return useMutation({
-    mutationFn: async (input: PostDraft) => {
+    mutationFn: async (input: SubmittedPostDraft) => {
       if (!writer) throw new Error("Not signed in");
       return writer.createNews({
         communityDid: bbs.identity.did,
         title: input.title ?? "",
         body: input.body,
         attachments: pendingAttachmentsFromFiles(input.files),
+        submission: input.submission,
       });
     },
     onSuccess: async (record, draft) => {

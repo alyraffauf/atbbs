@@ -13,7 +13,7 @@ import { queryClient } from "../../app/queryClient";
 import { threadUrl } from "../../app/router/urls";
 import { pendingAttachmentsFromFiles } from "../../features/discussion/browser/pendingAttachment";
 import { alertOnError } from "../../app/browser/alerts";
-import type { PostDraft } from "./components/PostComposer";
+import type { SubmittedPostDraft } from "./components/PostComposer";
 import type { DiscussionReadContext } from "./queries";
 
 export async function waitForThreadIndexing(
@@ -49,7 +49,7 @@ export function useBoardPosting(
   const navigate = useNavigate();
 
   return useMutation({
-    mutationFn: async (input: PostDraft) => {
+    mutationFn: async (input: SubmittedPostDraft) => {
       if (!writer) throw new Error("Not signed in");
       return writer.createThread({
         communityDid: bbs.identity.did,
@@ -57,6 +57,7 @@ export function useBoardPosting(
         title: input.title ?? "",
         body: input.body,
         attachments: pendingAttachmentsFromFiles(input.files),
+        submission: input.submission,
       });
     },
     onSuccess: (record, input) => {

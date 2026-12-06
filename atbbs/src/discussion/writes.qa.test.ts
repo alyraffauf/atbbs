@@ -128,6 +128,77 @@ describe("authenticated writes", () => {
   });
 });
 
+describe("recovering a post create", () => {
+  it.each(["same record", "different body", "different author"])(
+    "verifies the stored record after a lost response (%s)",
+    async (scenario) => {
+      const submission = {
+        rkey: "3m22222222222",
+        createdAt: "2026-01-01T00:00:00Z",
+      };
+      const uri = `at://did:plc:test/xyz.atbbs.post/${submission.rkey}`;
+      const records = new Map<string, Record<string, unknown>>();
+      const failure = new Error(
+        "Create response lost or record already exists",
+      );
+      const get = vi
+        .fn(async () => ({
+          ok: true,
+          data: {
+            uri:
+              scenario === "different author"
+                ? uri.replace("plc:test", "plc:other")
+                : uri,
+            value: records.get(submission.rkey),
+          },
+        }))
+        .mockRejectedValueOnce(new Error("Read unavailable"));
+      const repo = {
+        did: "did:plc:test",
+        client: {
+          get,
+          async post(
+            _method: string,
+            {
+              input,
+            }: { input: { rkey: string; record: Record<string, unknown> } },
+          ) {
+            if (!records.has(input.rkey)) {
+              records.set(
+                input.rkey,
+                scenario === "different body"
+                  ? { ...input.record, body: "another post" }
+                  : input.record,
+              );
+            }
+            throw failure;
+          },
+        },
+      } as unknown as AuthenticatedRepo;
+      const publish = () =>
+        createThread(repo, "https://pds.example", {
+          communityDid: "did:plc:community",
+          boardSlug: "general",
+          title: "Title",
+          body: "body",
+          attachments: [],
+          submission,
+        });
+
+      await expect(publish()).rejects.toBe(failure);
+      if (scenario === "same record") {
+        await expect(publish()).resolves.toMatchObject({
+          uri,
+          createdAt: submission.createdAt,
+        });
+      } else {
+        await expect(publish()).rejects.toBe(failure);
+      }
+      expect([...records.keys()]).toEqual([submission.rkey]);
+    },
+  );
+});
+
 it("uploads the encoded media type and rejects encoded bytes over the limit", async () => {
   const post = vi.fn(async () => ({
     ok: true,

@@ -23,7 +23,7 @@ import {
 } from "../moderation/policy";
 import type { PostRecord } from "../schema/records";
 import type { PendingAttachment } from "./attachments";
-import { createPost } from "./posts";
+import { createPost, type PostSubmission } from "./posts";
 
 export interface CreateThreadInput {
   communityDid: string;
@@ -31,6 +31,7 @@ export interface CreateThreadInput {
   title: string;
   body: string;
   attachments: PendingAttachment[];
+  submission?: PostSubmission;
 }
 
 export function createThread(
@@ -43,6 +44,7 @@ export function createThread(
     title: input.title,
     body: input.body,
     attachments: input.attachments,
+    submission: input.submission,
   });
 }
 

@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import type { PostDraft } from "./components/PostComposer";
+import type { SubmittedPostDraft } from "./components/PostComposer";
 import { alertOnError } from "../../app/browser/alerts";
 import { useAuth } from "../auth/auth";
 import type { Community } from "@atbbs/core/community";
@@ -43,7 +43,10 @@ export function useThreadMutations(options: ThreadMutationOptions) {
 
   const createReply = useMutation({
     mutationFn: async (
-      input: PostDraft & { parent: string | null; parentRkey: string | null },
+      input: SubmittedPostDraft & {
+        parent: string | null;
+        parentRkey: string | null;
+      },
     ) => {
       if (!writer || !user) throw new Error("Not signed in");
       const record = await writer.createReply({
@@ -53,6 +56,7 @@ export function useThreadMutations(options: ThreadMutationOptions) {
         parent: input.parent ?? undefined,
         body: input.body,
         attachments: pendingAttachmentsFromFiles(input.files),
+        submission: input.submission,
       });
       return { record, input };
     },

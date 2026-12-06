@@ -15,7 +15,7 @@ import type { Did } from "@atcute/lexicons/syntax";
 import { isPostRecord } from "../schema/records";
 import { prepareAttachmentViews, type AttachmentView } from "./attachments";
 import type { PendingAttachment } from "./attachments";
-import { createPost } from "./posts";
+import { createPost, type PostSubmission } from "./posts";
 import {
   getPostModeration,
   type PublicReadOptions,
@@ -26,6 +26,7 @@ export interface CreateNewsInput {
   title: string;
   body: string;
   attachments: PendingAttachment[];
+  submission?: PostSubmission;
 }
 
 export function createNews(
@@ -38,6 +39,7 @@ export function createNews(
     title: input.title,
     body: input.body,
     attachments: input.attachments,
+    submission: input.submission,
   });
 }
 

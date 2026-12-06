@@ -93,6 +93,7 @@ export default function BoardPage() {
             <PenLine size={14} /> new thread
           </summary>
           <PostComposer
+            key={`${user.did}/${bbs.identity.did}/${board.slug}`}
             className="mt-4"
             onSave={(draft) => createThread.mutateAsync(draft)}
             title={{
