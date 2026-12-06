@@ -179,6 +179,7 @@ async function restoreSession(did: string, generation: number): Promise<void> {
 
 function restoreStoredAccount() {
   const generation = ++accountGeneration;
+  callbackPromise = null;
   const did = readStoredDid();
   clearAccount(did ? "loading" : "signedOut");
   initPromise = did ? restoreSession(did, generation) : Promise.resolve();
@@ -253,7 +254,7 @@ export function completeAuthCallback(): Promise<void> {
   const generation = ++accountGeneration;
   const storedDid = readStoredDid();
   clearAccount("loading");
-  callbackPromise = serializeSessionWrite(async () => {
+  const pending = serializeSessionWrite(async () => {
     if (generation !== accountGeneration) return;
     await initOAuth();
     if (generation !== accountGeneration || readStoredDid() !== storedDid)
@@ -278,17 +279,20 @@ export function completeAuthCallback(): Promise<void> {
       remember: true,
     });
   });
-  initPromise = callbackPromise.catch(() => {
+  callbackPromise = pending;
+  initPromise = pending.catch(() => {
+    if (callbackPromise === pending) callbackPromise = null;
     if (generation === accountGeneration) restoreStoredAccount();
   });
   notifyListeners();
-  return callbackPromise;
+  return pending;
 }
 
 async function logout(): Promise<void> {
   const did = currentUser?.did ?? readStoredDid();
   const storedDid = readStoredDid();
   ++accountGeneration;
+  callbackPromise = null;
   if (!did || did === storedDid) {
     try {
       localStorage.removeItem(CURRENT_DID_KEY);

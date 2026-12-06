@@ -1,16 +1,22 @@
 export function localReturnPath(path: string | null, origin: string) {
   if (!path?.startsWith("/") || path.startsWith("//")) return null;
-  const url = new URL(path, origin);
+  let url: URL;
   let pathname: string;
+  let decodedUrl: URL;
   try {
+    url = new URL(path, origin);
     pathname = decodeURIComponent(url.pathname);
+    decodedUrl = new URL(pathname, origin);
   } catch {
     return null;
   }
   if (
     url.origin !== origin ||
+    decodedUrl.origin !== origin ||
     url.pathname.startsWith("//") ||
-    /^\/oauth(?:\/|$)/i.test(pathname)
+    /^\/[/\\]/.test(pathname) ||
+    /^\/oauth(?:\/|$)/i.test(pathname) ||
+    /^\/oauth(?:\/|$)/i.test(decodedUrl.pathname)
   ) {
     return null;
   }
