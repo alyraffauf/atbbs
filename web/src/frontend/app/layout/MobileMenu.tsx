@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { useAuth } from "../../features/auth/auth";
 import { useLoginModal } from "../../features/auth/loginModal";
 import { profileUrl } from "../../app/router/urls";
@@ -20,6 +20,7 @@ const panelStyle = [
 
 export default function MobileMenu({ user, onLogout }: MobileMenuProps) {
   const [open, setOpen] = useState(false);
+  const panelId = useId();
   const menuButton = useRef<HTMLButtonElement>(null);
   const { openLogin } = useLoginModal();
 
@@ -28,24 +29,45 @@ export default function MobileMenu({ user, onLogout }: MobileMenuProps) {
   }
 
   return (
-    <div className="md:hidden relative">
+    <div
+      className="md:hidden relative"
+      onBlur={(event) => {
+        if (
+          event.relatedTarget &&
+          !event.currentTarget.contains(event.relatedTarget)
+        )
+          close();
+      }}
+      onKeyDown={(event) => {
+        if (!open || event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        menuButton.current?.focus();
+        close();
+      }}
+    >
       <button
         type="button"
         ref={menuButton}
-        onClick={() => setOpen(!open)}
+        onClick={(event) => {
+          event.currentTarget.focus();
+          setOpen(!open);
+        }}
         className="text-neutral-400 hover:text-neutral-300 text-lg px-1"
         aria-label="Menu"
+        aria-expanded={open}
+        aria-controls={panelId}
       >
         {open ? "✕" : "☰"}
       </button>
-      {open && (
+      <div id={panelId} hidden={!open}>
         <div className={panelStyle}>
           {user ? (
             <>
               <Link
                 to={profileUrl(user.handle)}
                 onClick={close}
-                className="text-neutral-300 hover:text-neutral-200"
+                className="max-w-[calc(100vw-2rem)] break-all text-neutral-300 hover:text-neutral-200"
               >
                 {user.handle}
               </Link>
@@ -68,13 +90,13 @@ export default function MobileMenu({ user, onLogout }: MobileMenuProps) {
                 menuButton.current?.focus();
                 openLogin();
               }}
-              className="text-neutral-300 hover:text-neutral-200"
+              className="max-w-[calc(100vw-2rem)] break-all text-neutral-300 hover:text-neutral-200"
             >
               log in
             </button>
           )}
         </div>
-      )}
+      </div>
     </div>
   );
 }
