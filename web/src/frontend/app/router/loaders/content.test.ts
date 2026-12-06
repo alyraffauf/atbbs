@@ -47,10 +47,14 @@ it("opens a newly saved board, reopens the current edit, and allows create after
       description: "",
       createdAt: "2026-01-01T00:00:00Z",
     };
-    resolve.mockResolvedValue({
+    const saved = {
       ...community,
       site: { ...community.site, boards: [...community.site.boards, newBoard] },
-    });
+    };
+    // The public index still has the old site while the owner’s PDS has the edit.
+    resolve.mockImplementation(async (_handle, options) =>
+      options?.recordSource === "pds" ? saved : community,
+    );
     await invalidateCommunityReads(user);
     await router.navigate("/bbs/sysop.example");
     await router.navigate("/bbs/sysop.example/board/new");

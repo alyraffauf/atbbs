@@ -29,13 +29,9 @@ export default function CreateCommunityPage() {
 
   async function save(draft: CommunityDraft) {
     if (!writer || !user) throw new Error("Not signed in");
-    try {
-      await writer.createCommunity(draft);
-      await invalidateCommunityReads(user);
-      navigate(bbsUrl(user.handle));
-    } catch {
-      throw new Error("Could not create community");
-    }
+    await writer.createCommunity(draft);
+    await invalidateCommunityReads(user);
+    navigate(bbsUrl(user.handle));
   }
 
   return (

@@ -5,7 +5,8 @@ import {
   deleteCommunity,
   updateCommunity,
   type CommunityDraft,
-} from "./community/site";
+  type CommunityRevision,
+} from "./community";
 import { createPin, deletePin } from "./community/pins";
 import { createThread, type CreateThreadInput } from "./discussion/threads";
 import { createReply, type CreateReplyInput } from "./discussion/replies";
@@ -19,12 +20,15 @@ import {
 } from "./moderation/state";
 import { saveProfile, type ProfileDraft } from "./profile/profile";
 
-export type { BoardDraft, CommunityDraft } from "./community/site";
+export type { BoardDraft, CommunityDraft } from "./community";
 export type { ProfileDraft } from "./profile/profile";
 
 export interface AtbbsWriter {
   createCommunity(input: CommunityDraft): Promise<void>;
-  updateCommunity(input: CommunityDraft): Promise<void>;
+  updateCommunity(
+    input: CommunityDraft,
+    base?: CommunityRevision,
+  ): Promise<void>;
   deleteCommunity(): Promise<void>;
   pinCommunity(did: string): Promise<void>;
   unpinCommunity(rkey: string): Promise<void>;
@@ -45,7 +49,7 @@ export function createAtbbsWriter(
 ): AtbbsWriter {
   return {
     createCommunity: (input) => createCommunity(repo, input),
-    updateCommunity: (input) => updateCommunity(repo, input),
+    updateCommunity: (input, base) => updateCommunity(repo, input, base),
     deleteCommunity: () => deleteCommunity(repo, pdsUrl),
     pinCommunity: (did) => createPin(repo, did),
     unpinCommunity: (rkey) => deletePin(repo, rkey),

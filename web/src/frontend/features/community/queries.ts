@@ -17,6 +17,15 @@ export const bbsQuery = (handle: string) =>
     queryFn: () => resolveCommunity(handle),
   });
 
+// An editor must compare its draft with the same PDS records the writer updates.
+export const ownedCommunityQuery = (did: string) =>
+  queryOptions({
+    queryKey: ["owned-community", did] as const,
+    queryFn: ({ signal }) =>
+      resolveCommunity(did, { recordSource: "pds", signal }),
+    staleTime: 0,
+  });
+
 export const pinsQuery = (pdsUrl: string, did: string) =>
   queryOptions({
     queryKey: ["pins", did] as const,

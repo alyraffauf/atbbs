@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { CommunityConflictError } from "@atbbs/core";
 import { useLoaderData, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/auth";
 import { usePageTitle } from "../../../app/browser/usePageTitle";
@@ -9,10 +11,16 @@ import type { SysopBBSLoaderData } from "../../../app/router/loaders/account";
 import { invalidateCommunityReads } from "../../../features/community/cache";
 
 export default function EditCommunityPage() {
+  const data = useLoaderData() as SysopBBSLoaderData;
+  return <EditCommunity key={data.bbs.identity.did} {...data} />;
+}
+
+function EditCommunity({ user, bbs }: SysopBBSLoaderData) {
   const { writer } = useAuth();
   const navigate = useNavigate();
-  const { user, bbs } = useLoaderData() as SysopBBSLoaderData;
 
+  // Keep the base revision paired with the draft across loader revalidation.
+  const [base] = useState(() => bbs.revision);
   const initialDraft: CommunityDraft = {
     name: bbs.site.name,
     description: bbs.site.description,
@@ -28,7 +36,8 @@ export default function EditCommunityPage() {
 
   async function save(draft: CommunityDraft) {
     if (!writer) throw new Error("Not signed in");
-    await writer.updateCommunity(draft);
+    if (!base) throw new CommunityConflictError();
+    await writer.updateCommunity(draft, base);
     await invalidateCommunityReads(user);
     navigate(bbsUrl(user.handle));
   }
@@ -39,6 +48,7 @@ export default function EditCommunityPage() {
       <p className="text-neutral-400 mb-6">Update your community.</p>
       <CommunityEditor
         initialDraft={initialDraft}
+        persisted
         submitLabel="save"
         failureMessage="Could not update community."
         onSave={save}

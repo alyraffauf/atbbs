@@ -1,7 +1,10 @@
 import type { LoaderFunctionArgs } from "react-router-dom";
 import type { Board, Community } from "@atbbs/core/community";
 import type { NewsPost, Thread } from "@atbbs/core/discussion";
-import { bbsQuery } from "../../../features/community/queries";
+import {
+  bbsQuery,
+  ownedCommunityQuery,
+} from "../../../features/community/queries";
 import {
   newsPostQuery,
   threadRootQuery,
@@ -27,7 +30,11 @@ export interface CommunityLoaderData {
 
 async function loadCommunity(params: LoaderFunctionArgs["params"]) {
   const handle = requiredParam(params, "handle");
-  const bbs = await queryClient.fetchQuery(bbsQuery(handle));
+  const user = getCurrentUser();
+  const bbs =
+    user && (user.handle === handle || user.did === handle)
+      ? await queryClient.fetchQuery(ownedCommunityQuery(user.did))
+      : await queryClient.fetchQuery(bbsQuery(handle));
   return { handle, bbs } satisfies CommunityLoaderData;
 }
 
