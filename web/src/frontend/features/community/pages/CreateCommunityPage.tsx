@@ -6,7 +6,7 @@ import { bbsUrl } from "../../../app/router/urls";
 import CommunityEditor, {
   type CommunityDraft,
 } from "../components/CommunityEditor";
-import { invalidateAllCommunityCaches } from "../../../features/community/cache";
+import { invalidateCommunityReads } from "../../../features/community/cache";
 
 const initialDraft: CommunityDraft = {
   name: "",
@@ -31,7 +31,7 @@ export default function CreateCommunityPage() {
     if (!writer || !user) throw new Error("Not signed in");
     try {
       await writer.createCommunity(draft);
-      invalidateAllCommunityCaches();
+      await invalidateCommunityReads(user);
       navigate(bbsUrl(user.handle));
     } catch {
       throw new Error("Could not create community");

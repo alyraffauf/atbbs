@@ -11,8 +11,7 @@ import {
   activityQuery,
   myThreadsQuery,
 } from "../../../features/dashboard/queries";
-import { queryClient } from "../../../app/queryClient";
-import { invalidateAllCommunityCaches } from "../../../features/community/cache";
+import { invalidateCommunityReads } from "../../../features/community/cache";
 import CommunityPicker from "../../community/components/CommunityPicker";
 import { bbsToSuggestion } from "../../community/data/suggestions";
 import PinnedCommunities from "../../community/components/PinnedCommunities";
@@ -60,10 +59,7 @@ export default function DashboardPage({ user }: DashboardPageProps) {
       if (!writer) throw new Error("Not signed in");
       await writer.deleteCommunity();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries(homeSysopQuery(user.did));
-      invalidateAllCommunityCaches();
-    },
+    onSuccess: () => invalidateCommunityReads(user),
     onError: (error: unknown) => {
       alert(
         error instanceof Error ? error.message : "Could not delete community.",

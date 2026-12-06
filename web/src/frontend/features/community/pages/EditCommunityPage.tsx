@@ -6,7 +6,7 @@ import CommunityEditor, {
   type CommunityDraft,
 } from "../components/CommunityEditor";
 import type { SysopBBSLoaderData } from "../../../app/router/loaders/account";
-import { invalidateAllCommunityCaches } from "../../../features/community/cache";
+import { invalidateCommunityReads } from "../../../features/community/cache";
 
 export default function EditCommunityPage() {
   const { writer } = useAuth();
@@ -29,7 +29,7 @@ export default function EditCommunityPage() {
   async function save(draft: CommunityDraft) {
     if (!writer) throw new Error("Not signed in");
     await writer.updateCommunity(draft);
-    invalidateAllCommunityCaches();
+    await invalidateCommunityReads(user);
     navigate(bbsUrl(user.handle));
   }
 

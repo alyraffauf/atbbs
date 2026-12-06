@@ -27,7 +27,7 @@ export interface CommunityLoaderData {
 
 async function loadCommunity(params: LoaderFunctionArgs["params"]) {
   const handle = requiredParam(params, "handle");
-  const bbs = await queryClient.ensureQueryData(bbsQuery(handle));
+  const bbs = await queryClient.fetchQuery(bbsQuery(handle));
   return { handle, bbs } satisfies CommunityLoaderData;
 }
 

@@ -10,8 +10,7 @@ export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: STALE_LIVE,
-      // Every page navigation refetches live data. Slow queries opt out
-      // via `refetchOnMount: true` in queries.ts.
+      // Mounted observers refetch by default. See queryOptions.ts for slow queries.
       refetchOnMount: "always",
       refetchOnWindowFocus: true,
       refetchOnReconnect: true,
