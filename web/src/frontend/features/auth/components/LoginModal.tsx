@@ -1,39 +1,37 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { X } from "lucide-react";
 import { useLoginModal } from "../loginModal";
 import { ATPROTO_APPS } from "@atbbs/core";
 import LoginForm from "./LoginForm";
 import AtprotoAppsCard from "./AtprotoAppsCard";
 
+function mountLoginDialog(dialog: HTMLDialogElement | null) {
+  if (!dialog) return;
+
+  const opener = document.activeElement;
+  const previousOverflow = document.body.style.overflow;
+  dialog.showModal();
+  dialog.querySelector("input")?.focus();
+  document.body.style.overflow = "hidden";
+
+  return () => {
+    dialog.close();
+    document.body.style.overflow = previousOverflow;
+    if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+  };
+}
+
 export default function LoginModal() {
   const { open, closeLogin } = useLoginModal();
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const [apps] = useState(() =>
     [...ATPROTO_APPS].sort(() => Math.random() - 0.5).slice(0, 3),
   );
-
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    const opener = document.activeElement;
-    const previousOverflow = document.body.style.overflow;
-    dialog.showModal();
-    dialog.querySelector("input")?.focus();
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      dialog.close();
-      document.body.style.overflow = previousOverflow;
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
-    };
-  }, [open]);
 
   if (!open) return null;
 
   return (
     <dialog
-      ref={dialogRef}
+      ref={mountLoginDialog}
       onCancel={(event) => {
         event.preventDefault();
         closeLogin();

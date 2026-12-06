@@ -2,7 +2,6 @@ import { useState } from "react";
 import { CommunityConflictError } from "@atbbs/core";
 import { useLoaderData, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/auth";
-import { usePageTitle } from "../../../app/browser/usePageTitle";
 import { bbsUrl } from "../../../app/router/urls";
 import CommunityEditor, {
   type CommunityDraft,
@@ -32,8 +31,6 @@ function EditCommunity({ user, bbs }: SysopBBSLoaderData) {
     })),
   };
 
-  usePageTitle("Edit community — atbbs");
-
   async function save(draft: CommunityDraft) {
     if (!writer) throw new Error("Not signed in");
     if (!base) throw new CommunityConflictError();
@@ -44,6 +41,7 @@ function EditCommunity({ user, bbs }: SysopBBSLoaderData) {
 
   return (
     <>
+      <title>Edit community — atbbs</title>
       <h1 className="text-lg text-neutral-200 mb-1">Edit community</h1>
       <p className="text-neutral-400 mb-6">Update your community.</p>
       <CommunityEditor

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import LoginForm from "./LoginForm";
@@ -7,8 +7,16 @@ import LoginForm from "./LoginForm";
 const { login } = vi.hoisted(() => ({ login: vi.fn() }));
 vi.mock("../auth", () => ({ useAuth: () => ({ login }) }));
 vi.mock("../../identity/useHandleSearch", () => ({
-  useHandleSearch: (query: string) =>
-    query ? [{ handle: "alice.test", displayName: "Alice" }] : [],
+  useHandleSearch: () => {
+    const [query, setQuery] = useState("");
+    return {
+      suggestions: query
+        ? [{ handle: "alice.test", displayName: "Alice" }]
+        : [],
+      search: setQuery,
+      clear: () => setQuery(""),
+    };
+  },
 }));
 
 it("uses the first Escape to dismiss suggestions and submits the typed handle", async () => {

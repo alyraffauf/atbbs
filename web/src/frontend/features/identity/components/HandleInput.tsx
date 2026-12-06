@@ -1,6 +1,41 @@
-import { useEffect, useState, type InputHTMLAttributes } from "react";
+import { useSyncExternalStore, type InputHTMLAttributes } from "react";
 import { HANDLE_PLACEHOLDERS as PLACEHOLDERS } from "@atbbs/core";
 import { inputStyles } from "../../../ui/Form";
+
+const PLACEHOLDER_INTERVAL_MS = 6000;
+const placeholderListeners = new Set<() => void>();
+let currentPlaceholderIndex = 0;
+let placeholderTimer: ReturnType<typeof setInterval> | null = null;
+
+function subscribePlaceholderTick(listener: () => void) {
+  placeholderListeners.add(listener);
+  if (placeholderTimer === null) {
+    placeholderTimer = setInterval(() => {
+      currentPlaceholderIndex =
+        (currentPlaceholderIndex + 1) % PLACEHOLDERS.length;
+      placeholderListeners.forEach((fn) => fn());
+    }, PLACEHOLDER_INTERVAL_MS);
+  }
+  return () => {
+    placeholderListeners.delete(listener);
+    if (placeholderListeners.size === 0 && placeholderTimer !== null) {
+      clearInterval(placeholderTimer);
+      placeholderTimer = null;
+    }
+  };
+}
+
+function subscribeNoop() {
+  return () => {};
+}
+
+function getPlaceholderIndex() {
+  return currentPlaceholderIndex;
+}
+
+function getInitialPlaceholderIndex() {
+  return 0;
+}
 
 interface HandleInputProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -16,16 +51,12 @@ export default function HandleInput({
   className = "",
   ...rest
 }: HandleInputProps) {
-  const [placeholderIndex, setPlaceholderIndex] = useState(0);
-
-  useEffect(() => {
-    // Don't cycle placeholders while the user has something typed.
-    if (value) return;
-    const timer = setInterval(() => {
-      setPlaceholderIndex((current) => (current + 1) % PLACEHOLDERS.length);
-    }, 6000);
-    return () => clearInterval(timer);
-  }, [value]);
+  // Don't cycle placeholders while the user has something typed.
+  const placeholderIndex = useSyncExternalStore(
+    value ? subscribeNoop : subscribePlaceholderTick,
+    getPlaceholderIndex,
+    getInitialPlaceholderIndex,
+  );
 
   return (
     <input

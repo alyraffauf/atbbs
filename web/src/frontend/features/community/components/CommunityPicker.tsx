@@ -42,7 +42,7 @@ export default function CommunityPicker({
   const listboxId = useId();
   const navigate = useNavigate();
   const [inputValue, setInputValue] = useState("");
-  const resolved = useResolvedCommunity(inputValue);
+  const { resolved, search: searchCommunity } = useResolvedCommunity();
 
   const filterQuery = inputValue.trim().toLowerCase();
   const visibleSuggestions = buildVisibleSuggestions(
@@ -81,6 +81,7 @@ export default function CommunityPicker({
           value={inputValue}
           onChange={(value) => {
             setInputValue(value);
+            searchCommunity(value);
             dropdown.onFocus();
           }}
           onFocus={dropdown.onFocus}

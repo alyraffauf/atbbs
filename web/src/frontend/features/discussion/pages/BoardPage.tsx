@@ -1,14 +1,7 @@
 import { PenLine } from "lucide-react";
 import { useLoaderData } from "react-router-dom";
-import { useEffect, useRef } from "react";
-import {
-  skipToken,
-  useInfiniteQuery,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { skipToken, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useAuth } from "../../auth/auth";
-import { usePageTitle } from "../../../app/browser/usePageTitle";
 import { relativeDate } from "../../../ui/dates";
 import * as limits from "@atbbs/core/schema";
 import { getPostModeration } from "@atbbs/core/moderation";
@@ -36,9 +29,7 @@ export default function BoardPage() {
     initialContext.moderation,
   );
   const { moderation, viewerDid } = readContext;
-  const previousModeration = useRef(moderation);
 
-  const client = useQueryClient();
   const boardQuery = boardThreadsInfiniteQuery(
     bbs.identity.did,
     board.slug,
@@ -55,18 +46,6 @@ export default function BoardPage() {
   } = useInfiniteQuery(boardQuery);
   const { did } = bbs.identity;
   const { slug } = board;
-  const { audience } = readContext;
-
-  useEffect(() => {
-    if (previousModeration.current === moderation) return;
-    previousModeration.current = moderation;
-    void client
-      .cancelQueries({
-        queryKey: ["board-threads", did, slug, audience, viewerDid],
-        exact: true,
-      })
-      .then(() => refetch());
-  }, [moderation, client, did, slug, audience, viewerDid, refetch]);
 
   const pendingKey = pendingBoardThreadsKey(did, slug, viewerDid);
   const { data: pendingThreads = [] } = useQuery<ThreadSummary[]>({
@@ -75,18 +54,6 @@ export default function BoardPage() {
   });
   const indexedThreads =
     threadPages?.pages.flatMap((page) => page.threads) ?? [];
-  useEffect(() => {
-    if (!threadPages) return;
-    const indexedUris = new Set(
-      threadPages.pages.flatMap((page) =>
-        page.threads.map((thread) => thread.uri),
-      ),
-    );
-    client.setQueryData<ThreadSummary[]>(
-      pendingBoardThreadsKey(did, slug, viewerDid),
-      (current) => current?.filter((thread) => !indexedUris.has(thread.uri)),
-    );
-  }, [client, did, slug, viewerDid, threadPages]);
 
   const indexedUris = new Set(indexedThreads.map((thread) => thread.uri));
   const seen = new Set<string>();
@@ -99,12 +66,11 @@ export default function BoardPage() {
     return getPostModeration(moderation, thread, viewerDid, did).isVisible;
   });
 
-  usePageTitle(`${board.name} — ${bbs.site.name}`);
-
   const createThread = useBoardPosting(bbs, board, handle, readContext);
 
   return (
     <>
+      <title>{`${board.name} — ${bbs.site.name}`}</title>
       <div className="mb-6">
         <h1 className="text-lg text-neutral-200 mb-1">{board.name}</h1>
         <p className="text-neutral-400">{board.description}</p>

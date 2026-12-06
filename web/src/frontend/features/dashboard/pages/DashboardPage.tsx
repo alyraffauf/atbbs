@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth, type AuthUser } from "../../auth/auth";
-import { usePageTitle } from "../../../app/browser/usePageTitle";
 import {
   discoveryQuery,
   homeSysopQuery,
@@ -34,7 +33,6 @@ interface DashboardPageProps {
 export default function DashboardPage({ user }: DashboardPageProps) {
   const { writer } = useAuth();
   const [tab, setTab] = useState<Tab>("inbox");
-  usePageTitle("atbbs");
 
   const sysop = useQuery(homeSysopQuery(user.did));
   const pins = useQuery(pinsQuery(user.pdsUrl, user.did));
@@ -76,6 +74,7 @@ export default function DashboardPage({ user }: DashboardPageProps) {
 
   return (
     <>
+      <title>atbbs</title>
       <div className="border-b border-neutral-800 mb-6 pb-4">
         <CommunityPicker
           discovered={discovery.data?.items}

@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useRef } from "react";
+import { useCallback, useDeferredValue, useRef } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
@@ -11,7 +11,6 @@ import {
   parsePageParam,
   pageForReply,
   refToUri,
-  replyElementId,
   rkeyFromHash,
 } from "./pagination";
 import { REPLIES_PER_PAGE } from "@atbbs/core/discussion";
@@ -44,22 +43,25 @@ export function useThreadReplies(
     threadPageQuery(threadUri, page, pageRefs, readContext),
   );
 
-  useEffect(() => {
-    if (!target) {
-      scrolledLocation.current = null;
-      return;
-    }
-    if (scrolledLocation.current === location.key) return;
-    const card = document.getElementById(replyElementId(target));
-    if (!card) return;
-    scrolledLocation.current = location.key;
-    card.scrollIntoView({ behavior: "smooth" });
-    if (replyParam) {
-      setParams((previous) => writePageParam(previous, page), {
-        replace: true,
-      });
-    }
-  }, [target, location.key, pageData, page, replyParam, setParams]);
+  const scrollTargetRef = useCallback(
+    (node: HTMLElement | null) => {
+      if (!node || !target) return;
+      const scrollKey = `${location.key}:${target}`;
+      if (scrolledLocation.current === scrollKey) return;
+      scrolledLocation.current = scrollKey;
+      node.scrollIntoView({ behavior: "smooth" });
+      if (replyParam) {
+        setParams((previous) => writePageParam(previous, page), {
+          replace: true,
+        });
+      }
+    },
+    [target, location.key, replyParam, page, setParams],
+  );
+
+  function replyRef(uri: string) {
+    return uri === target ? scrollTargetRef : undefined;
+  }
 
   function setPage(next: number) {
     setParams((previous) =>
@@ -85,6 +87,7 @@ export function useThreadReplies(
     ...pageData,
     truncated: refsResult.truncated,
     scrollToReply,
+    replyRef,
   };
 }
 

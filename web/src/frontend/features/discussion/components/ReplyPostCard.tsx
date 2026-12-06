@@ -1,3 +1,4 @@
+import type { RefCallback } from "react";
 import { truncate } from "@atbbs/core/support";
 import ModerationBadge from "./ModerationBadge";
 import PostActions from "./PostActions";
@@ -14,6 +15,7 @@ interface ReplyPostCardProps extends PostActionControls {
   parentPost?: Reply;
   onReplyTo: () => void;
   onParentClick?: () => void;
+  cardRef?: RefCallback<HTMLElement>;
 }
 
 export default function ReplyPostCard({
@@ -23,6 +25,7 @@ export default function ReplyPostCard({
   parentPost,
   onReplyTo,
   onParentClick,
+  cardRef,
   ...controls
 }: ReplyPostCardProps) {
   const { isBannedAuthor, isHidden } = controls;
@@ -36,6 +39,7 @@ export default function ReplyPostCard({
 
   return (
     <div
+      ref={cardRef}
       id={replyElementId(reply.uri)}
       className={`reply-card border rounded p-4 ${
         isModerated

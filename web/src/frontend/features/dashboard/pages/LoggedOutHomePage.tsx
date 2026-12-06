@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Phone, Copy, Check } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { usePageTitle } from "../../../app/browser/usePageTitle";
 import {
   discoveryQuery,
   pinCountsQuery,
@@ -26,7 +25,6 @@ export default function LoggedOutHomePage() {
         )
       : discovered;
   const [tab, setTab] = useState<"brew" | "uv" | "telnet">("brew");
-  usePageTitle("atbbs");
 
   const installCommands: Record<string, string> = {
     brew: "brew install alyraffauf/tap/atbbs\natbbs",
@@ -40,6 +38,7 @@ export default function LoggedOutHomePage() {
 
   return (
     <div className="h-full flex flex-col justify-center">
+      <title>atbbs</title>
       <div className="text-center pb-4">
         <picture>
           <source
@@ -128,19 +127,37 @@ function CopyCommandButton({ command }: { command: string }) {
   const [status, setStatus] = useState<"idle" | "copying" | "copied" | "error">(
     "idle",
   );
+  const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mounted = useRef(true);
 
-  useEffect(() => {
-    if (status !== "copied") return;
-    const timer = setTimeout(() => setStatus("idle"), 1500);
-    return () => clearTimeout(timer);
-  }, [status]);
+  const trackMount = useCallback((node: HTMLButtonElement | null) => {
+    if (!node) return;
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (resetTimer.current !== null) {
+        clearTimeout(resetTimer.current);
+        resetTimer.current = null;
+      }
+    };
+  }, []);
 
   async function handleCopy() {
+    if (resetTimer.current !== null) {
+      clearTimeout(resetTimer.current);
+      resetTimer.current = null;
+    }
     setStatus("copying");
     try {
       await navigator.clipboard.writeText(command);
+      if (!mounted.current) return;
       setStatus("copied");
+      resetTimer.current = setTimeout(() => {
+        resetTimer.current = null;
+        setStatus("idle");
+      }, 1500);
     } catch {
+      if (!mounted.current) return;
       setStatus("error");
     }
   }
@@ -148,6 +165,7 @@ function CopyCommandButton({ command }: { command: string }) {
   return (
     <>
       <button
+        ref={trackMount}
         type="button"
         disabled={status === "copying"}
         onClick={() => void handleCopy()}

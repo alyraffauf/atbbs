@@ -15,7 +15,11 @@ export default function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const suggestions = useHandleSearch(handle);
+  const {
+    suggestions,
+    search: searchHandle,
+    clear: clearSuggestions,
+  } = useHandleSearch();
   const dropdown = useDropdown({
     query: handle,
     optionIds: suggestions.map((suggestion) => suggestion.handle),
@@ -24,6 +28,7 @@ export default function LoginForm() {
 
   function selectHandle(selected: string) {
     setHandle(selected);
+    clearSuggestions();
     dropdown.close();
   }
 
@@ -51,6 +56,7 @@ export default function LoginForm() {
             value={handle}
             onChange={(value) => {
               setHandle(value);
+              searchHandle(value);
               dropdown.onFocus();
             }}
             onFocus={dropdown.onFocus}

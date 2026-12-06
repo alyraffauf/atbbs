@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Reply, MoreHorizontal, Trash2, Ban, EyeOff, Eye } from "lucide-react";
 
 export type PostAction =
@@ -27,8 +27,8 @@ export default function PostActions({ actions }: PostActionsProps) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
+  const attachOutsideDismiss = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
     function onClickOutside(event: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setOpen(false);
@@ -36,7 +36,7 @@ export default function PostActions({ actions }: PostActionsProps) {
     }
     document.addEventListener("mousedown", onClickOutside);
     return () => document.removeEventListener("mousedown", onClickOutside);
-  }, [open]);
+  }, []);
 
   if (!actions.length) return null;
 
@@ -78,7 +78,10 @@ export default function PostActions({ actions }: PostActionsProps) {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-1 bg-neutral-900 border border-neutral-800 rounded shadow-lg z-10 py-1 min-w-28">
+        <div
+          ref={attachOutsideDismiss}
+          className="absolute right-0 mt-1 bg-neutral-900 border border-neutral-800 rounded shadow-lg z-10 py-1 min-w-28"
+        >
           {actions.map((action, index) => {
             const details = actionDetails[action.kind];
             const Icon = details.icon;

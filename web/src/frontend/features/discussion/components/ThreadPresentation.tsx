@@ -3,7 +3,7 @@ import {
   type ModerationState,
 } from "@atbbs/core/moderation";
 import type { Reply, Thread } from "@atbbs/core/discussion";
-import type { ReactNode } from "react";
+import type { ReactNode, RefCallback } from "react";
 import ReplyPagination from "./ReplyPagination";
 import ThreadPostCard from "./ThreadPostCard";
 import ThreadReplyList from "./ThreadReplyList";
@@ -23,6 +23,7 @@ interface ThreadPresentationProps {
   onPageChange: (page: number) => void;
   onReplyTo: (reply: Reply) => void;
   onParentClick: (uri: string) => void;
+  replyRef: (uri: string) => RefCallback<HTMLElement> | undefined;
   onDeleteThread: () => void;
   onDeleteReply: (reply: Reply) => void;
   onBan: (did: string) => void;
@@ -48,6 +49,7 @@ export default function ThreadPresentation(props: ThreadPresentationProps) {
     onPageChange,
     onReplyTo,
     onParentClick,
+    replyRef,
     onDeleteThread,
     onDeleteReply,
     onBan,
@@ -114,6 +116,7 @@ export default function ThreadPresentation(props: ThreadPresentationProps) {
           sysopDid={sysopDid}
           onReplyTo={onReplyTo}
           onParentClick={onParentClick}
+          replyRef={replyRef}
           onDelete={onDeleteReply}
           onBan={onBan}
           onUnban={onUnban}

@@ -10,7 +10,6 @@ import { useDiscussionReadContext } from "../useDiscussionReadContext";
 import { threadRootQuery } from "../queries";
 import type { Reply } from "@atbbs/core/discussion";
 import { useModerationMutations } from "../../moderation/useModerationMutations";
-import { usePageTitle } from "../../../app/browser/usePageTitle";
 import { useThreadMutations } from "../useThreadMutations";
 import { useThreadReplies } from "../useThreadReplies";
 import type { ThreadLoaderData } from "../../../app/router/loaders/content";
@@ -42,16 +41,24 @@ export default function ThreadPage() {
     viewerDid,
     bbs.identity.did,
   ).isVisible;
-  usePageTitle(
-    `${isVisible ? thread.title : "Thread unavailable"} — ${bbs.site.name}`,
-  );
+  const title = `${isVisible ? thread.title : "Thread unavailable"} — ${bbs.site.name}`;
 
-  if (!isVisible) return <p>This thread is unavailable.</p>;
+  if (!isVisible) {
+    return (
+      <>
+        <title>{title}</title>
+        <p>This thread is unavailable.</p>
+      </>
+    );
+  }
   return (
-    <ThreadContent
-      {...{ handle, bbs, thread, readContext }}
-      moderationIsStale={policy.isError}
-    />
+    <>
+      <title>{title}</title>
+      <ThreadContent
+        {...{ handle, bbs, thread, readContext }}
+        moderationIsStale={policy.isError}
+      />
+    </>
   );
 }
 
@@ -75,6 +82,7 @@ function ThreadContent({
     parentReplies,
     truncated,
     scrollToReply,
+    replyRef,
   } = useThreadReplies(thread.uri, {
     ...readContext,
     moderation: replyModeration,
@@ -146,6 +154,7 @@ function ThreadContent({
           })
         }
         onParentClick={scrollToReply}
+        replyRef={replyRef}
         onDeleteThread={onDeleteThread}
         onDeleteReply={onDeleteReply}
         onBan={onBan}

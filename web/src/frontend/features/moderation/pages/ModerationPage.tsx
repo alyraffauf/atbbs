@@ -5,7 +5,6 @@ import { useLoaderData } from "react-router-dom";
 import { sysopModerationQuery } from "../../../features/moderation/queries";
 import HandleInput from "../../identity/components/HandleInput";
 import { Button } from "../../../ui/Form";
-import { usePageTitle } from "../../../app/browser/usePageTitle";
 import { useModerationMutations } from "../useModerationMutations";
 import type { SysopBBSLoaderData } from "../../../app/router/loaders/account";
 
@@ -55,7 +54,6 @@ export default function ModerationPage() {
   const { user, bbs } = useLoaderData() as SysopBBSLoaderData;
   const [identifier, setIdentifier] = useState("");
   const [hideUri, setHideUri] = useState("");
-  usePageTitle("Moderate community — atbbs");
 
   const { data: moderation } = useSuspenseQuery(
     sysopModerationQuery(user.pdsUrl, user.did),
@@ -92,6 +90,7 @@ export default function ModerationPage() {
 
   return (
     <>
+      <title>Moderate community — atbbs</title>
       <h1 className="text-lg text-neutral-200 mb-1">Moderate community</h1>
       <p className="text-neutral-400 mb-6">
         Manage banned users and hidden posts for {bbs.site.name}.

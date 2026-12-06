@@ -32,6 +32,7 @@ import {
 import AccountRoute from "../../features/auth/components/AccountRoute";
 import { oauthCallbackLoader } from "../../features/auth/oauthLoader";
 import DiscussionBreadcrumb from "../../features/discussion/components/DiscussionBreadcrumb";
+import { syncAccountRoutesWithAuth } from "./accountRevalidation";
 import { breadcrumbHandle } from "./breadcrumbs";
 import { bbsUrl, boardUrl } from "../../app/router/urls";
 
@@ -69,6 +70,7 @@ export const router = createBrowserRouter([
                 <CreateCommunityPage />
               </AccountRoute>
             ),
+            handle: { requiresAccount: true },
           },
           {
             path: "/account/edit",
@@ -78,10 +80,13 @@ export const router = createBrowserRouter([
                 <EditCommunityPage />
               </AccountRoute>
             ),
-            handle: breadcrumbHandle<SysopBBSLoaderData>(({ user, bbs }) => [
-              { label: bbs.site.name, to: bbsUrl(user.handle) },
-              { label: "Edit" },
-            ]),
+            handle: {
+              ...breadcrumbHandle<SysopBBSLoaderData>(({ user, bbs }) => [
+                { label: bbs.site.name, to: bbsUrl(user.handle) },
+                { label: "Edit" },
+              ]),
+              requiresAccount: true,
+            },
           },
           {
             path: "/account/moderate",
@@ -91,10 +96,13 @@ export const router = createBrowserRouter([
                 <ModerationPage />
               </AccountRoute>
             ),
-            handle: breadcrumbHandle<SysopBBSLoaderData>(({ user, bbs }) => [
-              { label: bbs.site.name, to: bbsUrl(user.handle) },
-              { label: "Moderate" },
-            ]),
+            handle: {
+              ...breadcrumbHandle<SysopBBSLoaderData>(({ user, bbs }) => [
+                { label: bbs.site.name, to: bbsUrl(user.handle) },
+                { label: "Moderate" },
+              ]),
+              requiresAccount: true,
+            },
           },
           {
             id: "community",
@@ -176,3 +184,5 @@ export const router = createBrowserRouter([
     ],
   },
 ]);
+
+syncAccountRoutesWithAuth(router);

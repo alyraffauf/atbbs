@@ -74,7 +74,7 @@ it.each([19, 20])(
         audience: "public" as const,
         moderation: { banRkeys: {}, hideRkeys: {} },
       };
-      const { replies, scrollToReply, setPage } = useThreadReplies(
+      const { replies, scrollToReply, setPage, replyRef } = useThreadReplies(
         threadUri,
         readContext,
       );
@@ -129,15 +129,19 @@ it.each([19, 20])(
           >
             Post
           </button>
-          {replies.map((reply) => (
-            <div
-              key={reply.uri}
-              id={replyElementId(reply.uri)}
-              ref={(node) => {
-                if (node) node.scrollIntoView = scroll;
-              }}
-            />
-          ))}
+          {replies.map((reply) => {
+            const targetRef = replyRef(reply.uri);
+            return (
+              <div
+                key={reply.uri}
+                id={replyElementId(reply.uri)}
+                ref={(node) => {
+                  if (node) node.scrollIntoView = scroll;
+                  targetRef?.(node);
+                }}
+              />
+            );
+          })}
         </>
       );
     }

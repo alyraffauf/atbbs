@@ -15,6 +15,7 @@ export default function Layout() {
 
   return (
     <LoginModalProvider>
+      <title>atbbs</title>
       <div className="flex flex-col h-dvh">
         <Header />
         <main className="max-w-2xl mx-auto px-4 py-8 flex-1 w-full">

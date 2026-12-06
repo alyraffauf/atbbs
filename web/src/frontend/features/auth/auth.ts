@@ -312,7 +312,7 @@ async function logout(): Promise<void> {
   await cleanup.catch(() => {});
 }
 
-interface AuthSnapshot {
+export interface AuthSnapshot {
   status: Status;
   user: AuthUser | null;
   writer: AtbbsWriter | null;
@@ -340,6 +340,12 @@ function getSnapshot(): AuthSnapshot {
     };
   }
   return cachedSnapshot;
+}
+
+export function subscribeAuth(
+  listener: (snapshot: AuthSnapshot) => void,
+): () => void {
+  return subscribeToChanges(() => listener(getSnapshot()));
 }
 
 export function useAuth() {

@@ -1,3 +1,4 @@
+import type { RefCallback } from "react";
 import {
   getPostModeration,
   type ModerationState,
@@ -14,6 +15,7 @@ interface ThreadReplyListProps {
   sysopDid: string;
   onReplyTo: (reply: Reply) => void;
   onParentClick: (uri: string) => void;
+  replyRef: (uri: string) => RefCallback<HTMLElement> | undefined;
   onDelete: (reply: Reply) => void;
   onBan: (did: string) => void;
   onUnban: (did: string) => void;
@@ -30,6 +32,7 @@ export default function ThreadReplyList({
   sysopDid,
   onReplyTo,
   onParentClick,
+  replyRef,
   onDelete,
   onBan,
   onUnban,
@@ -64,6 +67,7 @@ export default function ThreadReplyList({
     return (
       <ReplyPostCard
         key={reply.uri}
+        cardRef={replyRef(reply.uri)}
         reply={reply}
         userDid={userDid ?? ""}
         sysopDid={sysopDid}

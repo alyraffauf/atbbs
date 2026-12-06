@@ -7,15 +7,25 @@ import { useDebouncedAsync } from "../../ui/useDebouncedAsync";
 
 const DEBOUNCE_MS = 300;
 
-export function useResolvedCommunity(query: string): Suggestion | null {
-  const input = query.trim();
-  return useDebouncedAsync({
-    input,
-    enabled: !!input && input.includes("."),
+function isResolvableHandle(input: string): boolean {
+  return !!input && input.includes(".");
+}
+
+export function useResolvedCommunity(): {
+  resolved: Suggestion | null;
+  search: (query: string) => void;
+} {
+  const { value: resolved, run } = useDebouncedAsync({
     delay: DEBOUNCE_MS,
     loader: resolveBBSPreview,
     emptyValue: null,
+    isEnabled: isResolvableHandle,
   });
+
+  return {
+    resolved,
+    search: (query: string) => run(query.trim()),
+  };
 }
 
 async function resolveBBSPreview(handle: string): Promise<Suggestion> {

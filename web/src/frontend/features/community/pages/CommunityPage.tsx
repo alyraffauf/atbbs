@@ -11,7 +11,6 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { useAuth } from "../../auth/auth";
-import { usePageTitle } from "../../../app/browser/usePageTitle";
 import { truncate } from "@atbbs/core/support";
 import * as limits from "@atbbs/core/schema";
 import { useDiscussionReadContext } from "../../discussion/useDiscussionReadContext";
@@ -42,7 +41,6 @@ export default function CommunityPage() {
     isError,
     refetch,
   } = useQuery(newsQuery(bbs.identity.did, readContext));
-  usePageTitle(`${bbs.site.name} — atbbs`);
 
   const isSysop = user && user.did === bbs.identity.did;
 
@@ -56,6 +54,7 @@ export default function CommunityPage() {
 
   return (
     <>
+      <title>{`${bbs.site.name} — atbbs`}</title>
       <div className="mb-8">
         <h1 className="text-lg text-neutral-200 mb-1">{bbs.site.name}</h1>
         <p className="text-neutral-400 mb-3">{bbs.site.description}</p>

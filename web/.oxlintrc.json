@@ -1,0 +1,36 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "react",
+            "importNames": [
+              "useEffect",
+              "useLayoutEffect",
+              "useInsertionEffect"
+            ],
+            "message": "React effects are banned. Derive values during render, run side effects in event handlers, or use React 19 ref cleanups, TanStack Query, or useSyncExternalStore."
+          }
+        ]
+      }
+    ],
+    "no-restricted-properties": [
+      "error",
+      {
+        "property": "useEffect",
+        "message": "React effects are banned. Derive values during render, run side effects in event handlers, or use React 19 ref cleanups, TanStack Query, or useSyncExternalStore."
+      },
+      {
+        "property": "useLayoutEffect",
+        "message": "React effects are banned. Derive values during render, run side effects in event handlers, or use React 19 ref cleanups, TanStack Query, or useSyncExternalStore."
+      },
+      {
+        "property": "useInsertionEffect",
+        "message": "React effects are banned. Derive values during render, run side effects in event handlers, or use React 19 ref cleanups, TanStack Query, or useSyncExternalStore."
+      }
+    ]
+  }
+}

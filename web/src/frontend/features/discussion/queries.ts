@@ -11,11 +11,12 @@ import {
   hydrateReplyPage,
   hydrateThreadPage,
   type ReplyRef,
+  type ThreadSummary,
 } from "@atbbs/core/discussion";
 import type { ModerationState } from "@atbbs/core/moderation";
 
 import { mergeIndexedNews } from "./newsCache";
-import { mergeConfirmedReplyRefs } from "./cache";
+import { mergeConfirmedReplyRefs, pendingBoardThreadsKey } from "./cache";
 import { refToUri } from "./pagination";
 
 export interface DiscussionReadContext {
@@ -36,20 +37,25 @@ export const boardThreadsInfiniteQuery = (
       slug,
       readContext.audience,
       readContext.viewerDid,
+      readContext.moderation,
     ] as const,
-    queryFn: ({
-      pageParam,
-      signal,
-    }: {
-      pageParam: string | undefined;
-      signal: AbortSignal;
-    }) =>
-      hydrateThreadPage(bbsDid, slug, {
+    queryFn: async ({ pageParam, signal, client }) => {
+      const page = await hydrateThreadPage(bbsDid, slug, {
         cursor: pageParam,
         moderation: readContext.moderation,
         viewerDid: readContext.viewerDid,
         signal,
-      }),
+      });
+      if (!signal.aborted && page.threads.length) {
+        const indexedUris = new Set(page.threads.map((thread) => thread.uri));
+        client.setQueryData<ThreadSummary[]>(
+          pendingBoardThreadsKey(bbsDid, slug, readContext.viewerDid),
+          (current) =>
+            current?.filter((thread) => !indexedUris.has(thread.uri)),
+        );
+      }
+      return page;
+    },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.cursor ?? undefined,
     refetchOnMount: "always",

@@ -1,45 +1,107 @@
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 interface UseDebouncedAsyncOptions<Input, Result> {
-  input: Input;
-  enabled: boolean;
   delay: number;
   loader: (input: Input) => Promise<Result>;
   emptyValue: Result;
+  isEnabled?: (input: Input) => boolean;
 }
 
-export function useDebouncedAsync<Input, Result>({
-  input,
-  enabled,
+interface DebouncedAsyncController<Input, Result> {
+  value: Result;
+  run: (input: Input) => void;
+  cancel: () => void;
+}
+
+function createDebouncedAsyncStore<Input, Result>({
   delay,
   loader,
   emptyValue,
-}: UseDebouncedAsyncOptions<Input, Result>): Result {
-  const [result, setResult] = useState<{ input: Input; value: Result } | null>(
-    null,
-  );
+  isEnabled,
+}: UseDebouncedAsyncOptions<Input, Result>) {
+  const listeners = new Set<() => void>();
+  let value = emptyValue;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let requestId = 0;
+  let hasActiveInput = false;
+  let activeInput: Input | undefined;
 
-  useEffect(() => {
-    setResult(null);
-    if (!enabled) return;
+  function notify() {
+    listeners.forEach((listener) => listener());
+  }
 
-    let cancelled = false;
-    const timeout = setTimeout(async () => {
+  function clearPending() {
+    requestId += 1;
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  }
+
+  function setValue(next: Result) {
+    if (Object.is(value, next)) return;
+    value = next;
+    notify();
+  }
+
+  function cancel() {
+    hasActiveInput = false;
+    activeInput = undefined;
+    clearPending();
+    setValue(emptyValue);
+  }
+
+  function run(input: Input) {
+    if (hasActiveInput && Object.is(activeInput, input)) return;
+    hasActiveInput = true;
+    activeInput = input;
+    clearPending();
+    setValue(emptyValue);
+    if (isEnabled && !isEnabled(input)) return;
+
+    const currentRequest = requestId;
+    timer = setTimeout(async () => {
+      timer = null;
       try {
         const loaded = await loader(input);
-        if (!cancelled) setResult({ input, value: loaded });
+        if (currentRequest === requestId) setValue(loaded);
       } catch {
-        if (!cancelled) setResult(null);
+        if (currentRequest === requestId) setValue(emptyValue);
       }
     }, delay);
+  }
 
+  function subscribe(listener: () => void) {
+    listeners.add(listener);
     return () => {
-      cancelled = true;
-      clearTimeout(timeout);
+      listeners.delete(listener);
+      if (listeners.size === 0) {
+        hasActiveInput = false;
+        activeInput = undefined;
+        clearPending();
+      }
     };
-  }, [delay, emptyValue, enabled, input, loader]);
+  }
 
-  return enabled && result && Object.is(result.input, input)
-    ? result.value
-    : emptyValue;
+  function getSnapshot() {
+    return value;
+  }
+
+  function getServerSnapshot() {
+    return emptyValue;
+  }
+
+  return { subscribe, getSnapshot, getServerSnapshot, run, cancel };
+}
+
+export function useDebouncedAsync<Input, Result>(
+  options: UseDebouncedAsyncOptions<Input, Result>,
+): DebouncedAsyncController<Input, Result> {
+  const [store] = useState(() => createDebouncedAsyncStore(options));
+  const value = useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getServerSnapshot,
+  );
+  return { value, run: store.run, cancel: store.cancel };
 }

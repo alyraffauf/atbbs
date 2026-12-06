@@ -1,7 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/auth";
 import { DEFAULT_BOARD } from "@atbbs/core";
-import { usePageTitle } from "../../../app/browser/usePageTitle";
 import { bbsUrl } from "../../../app/router/urls";
 import CommunityEditor, {
   type CommunityDraft,
@@ -25,8 +24,6 @@ export default function CreateCommunityPage() {
   const { user, writer } = useAuth();
   const navigate = useNavigate();
 
-  usePageTitle("Create community — atbbs");
-
   async function save(draft: CommunityDraft) {
     if (!writer || !user) throw new Error("Not signed in");
     await writer.createCommunity(draft);
@@ -36,6 +33,7 @@ export default function CreateCommunityPage() {
 
   return (
     <>
+      <title>Create community — atbbs</title>
       <h1 className="text-lg text-neutral-200 mb-1">Create a community</h1>
       <p className="text-neutral-400 mb-6">
         Set up your community. Your handle becomes the address.

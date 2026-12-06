@@ -8,7 +8,6 @@ import {
 } from "@tanstack/react-query";
 import { MessageSquare } from "lucide-react";
 import { useAuth } from "../../auth/auth";
-import { usePageTitle } from "../../../app/browser/usePageTitle";
 import { myThreadsQuery } from "../../../features/dashboard/queries";
 import { profileQuery } from "../../../features/profile/queries";
 import ProfileView from "../components/ProfileView";
@@ -20,20 +19,22 @@ import type { Profile } from "@atbbs/core/profile";
 export default function ProfilePage() {
   const { handle } = useParams();
   const query = useQuery(profileQuery(handle!));
-  usePageTitle(`${query.data?.name ?? handle} — atbbs`);
 
   return (
-    <QueryState query={query} label="profile">
-      {query.data === null && <p>Profile not found.</p>}
-      {query.data && (
-        <LoadedProfile
-          key={JSON.stringify([handle, query.data.did])}
-          handle={handle!}
-          profile={query.data}
-          canEdit={!query.isError}
-        />
-      )}
-    </QueryState>
+    <>
+      <title>{`${query.data?.name ?? handle} — atbbs`}</title>
+      <QueryState query={query} label="profile">
+        {query.data === null && <p>Profile not found.</p>}
+        {query.data && (
+          <LoadedProfile
+            key={JSON.stringify([handle, query.data.did])}
+            handle={handle!}
+            profile={query.data}
+            canEdit={!query.isError}
+          />
+        )}
+      </QueryState>
+    </>
   );
 }
 
