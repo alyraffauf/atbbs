@@ -18,7 +18,7 @@
     "@types/node": "24.19.5",
     "esbuild": "0.28.2",
     "oxlint": "1.99.0",
-    "prettier": "3.9.10",
+    "prettier": "3.10.3",
     "typescript": "7.0.2"
   }
 }
